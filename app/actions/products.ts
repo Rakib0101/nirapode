@@ -178,71 +178,194 @@ export async function placeProductOrderAction(_prev: State, formData: FormData):
   revalidateProductPaths();
   return {
     success: true,
-    message: "Order placed! Our team will confirm it and send you a payment invoice shortly.",
+    message: "Order placed! When our team confirms it, the total is paid from your wallet balance.",
   };
 }
 
 // ── Admin: order status ──────────────────────────────────────────────────────
 
-export async function updateProductOrderStatusAction(
-  orderId: string,
-  status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "REJECTED",
-  adminNote?: string
-): Promise<void> {
-  await authAdmin();
-  const before = await prisma.productOrder.findUnique({
-    where: { id: orderId },
-    select: { status: true },
-  });
-  if (!before) return;
-  const order = await prisma.productOrder.update({
-    where: { id: orderId },
-    data: { status, ...(adminNote !== undefined ? { adminNote: adminNote.trim() || null } : {}) },
-    include: { product: { select: { name: true } }, user: { select: { email: true } } },
-  });
-  revalidatePath("/admin/products");
+type OrderStatus = "PENDING" | "IN_PROGRESS" | "COMPLETED" | "REJECTED";
 
-  // Tell the customer whenever the status actually changes: in-app (bell),
-  // a phone popup, and email. None of these may block the admin's action.
-  if (before.status !== status && status !== "PENDING") {
-    const text = ORDER_STATUS_TEXT[status];
-    const message = `${order.product.name} (x${order.quantity}): ${text.message}${order.adminNote ? ` Note: ${order.adminNote}` : ""}`;
-    try {
-      await prisma.notification.create({
-        data: { userId: order.userId, title: text.title, message, type: "PURCHASE" },
-      });
-    } catch (err) {
-      console.error("[products] notification failed:", err);
-    }
-    try {
-      await sendPushToUser(order.userId, {
-        title: text.title,
-        body: message,
-        data: { kind: "product-order", url: "/more/products" },
-        url: "/products",
-        tag: `product-order-${order.id}`,
-      });
-    } catch (err) {
-      console.error("[products] push failed:", err);
-    }
-    if (order.user.email) {
-      await notifyUser({
-        to: order.user.email,
-        subject: `${text.title}: ${order.product.name}`,
-        heading: text.title,
-        message: `${text.message}${order.adminNote ? ` Note from our team: ${order.adminNote}` : ""}`,
-        lines: [
-          { label: "Product", value: order.product.name },
-          { label: "Quantity", value: String(order.quantity) },
-          { label: "Total", value: `৳${Number(order.totalAmount).toFixed(2)}` },
-        ],
-      });
-    }
+class InsufficientBalance extends Error {
+  constructor(public balance: number) {
+    super("Insufficient balance");
   }
 }
 
+// Bell notification, phone popup and email. Never throws: a failed message
+// must not undo or block the admin's action.
+async function tellCustomer(opts: {
+  userId: string;
+  email: string | null;
+  orderId: string;
+  title: string;
+  message: string;
+  lines: { label: string; value: string }[];
+}) {
+  try {
+    await prisma.notification.create({
+      data: { userId: opts.userId, title: opts.title, message: opts.message, type: "PURCHASE" },
+    });
+  } catch (err) {
+    console.error("[products] notification failed:", err);
+  }
+  try {
+    await sendPushToUser(opts.userId, {
+      title: opts.title,
+      body: opts.message,
+      data: { kind: "product-order", url: "/more/products" },
+      url: "/products",
+      tag: `product-order-${opts.orderId}`,
+    });
+  } catch (err) {
+    console.error("[products] push failed:", err);
+  }
+  if (opts.email) {
+    await notifyUser({ to: opts.email, subject: opts.title, heading: opts.title, message: opts.message, lines: opts.lines });
+  }
+}
+
+// Confirming an order (Processing or Completed) charges the customer's
+// wallet once. If the balance is too low the status is left unchanged and
+// the customer is asked to top up. Rejecting a paid order refunds it.
+export async function updateProductOrderStatusAction(
+  orderId: string,
+  status: OrderStatus,
+  adminNote?: string
+): Promise<{ error?: string; message?: string }> {
+  try { await authAdmin(); } catch { return { error: "Unauthorized." }; }
+
+  const order = await prisma.productOrder.findUnique({
+    where: { id: orderId },
+    include: {
+      product: { select: { name: true } },
+      user: { select: { email: true } },
+      checkoutItem: { select: { id: true } },
+    },
+  });
+  if (!order) return { error: "Order not found." };
+
+  const amount = Number(order.totalAmount);
+  const charged = Boolean(order.paidAt) && !order.refundedAt;
+  const confirming = status === "IN_PROGRESS" || status === "COMPLETED";
+  // Only an order leaving Pending (or a rejected one being re-confirmed) is
+  // charged. Orders from before wallet payment existed, and orders billed
+  // through a checkout invoice, are never charged here.
+  const mustCharge =
+    confirming &&
+    !charged &&
+    amount > 0 &&
+    !order.checkoutItem &&
+    (order.status === "PENDING" || order.status === "REJECTED");
+  const mustRefund = (status === "REJECTED" || status === "PENDING") && charged;
+  const note = adminNote !== undefined ? { adminNote: adminNote.trim() || null } : {};
+  const lines = [
+    { label: "Product", value: order.product.name },
+    { label: "Quantity", value: String(order.quantity) },
+    { label: "Total", value: `৳${amount.toFixed(2)}` },
+  ];
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (mustCharge) {
+        // Claim the charge first, so two clicks can never charge twice.
+        const claim = await tx.productOrder.updateMany({
+          where: { id: orderId, OR: [{ paidAt: null }, { refundedAt: { not: null } }] },
+          data: { paidAt: new Date(), refundedAt: null, status, ...note },
+        });
+        if (claim.count === 0) throw new Error("This order was already charged. Refresh and try again.");
+        const wallet = await tx.wallet.findUnique({ where: { userId: order.userId } });
+        const balanceBefore = wallet ? Number(wallet.balance) : 0;
+        const debit = wallet
+          ? await tx.wallet.updateMany({
+              where: { id: wallet.id, balance: { gte: amount } },
+              data: { balance: { decrement: amount } },
+            })
+          : { count: 0 };
+        if (!wallet || debit.count === 0) throw new InsufficientBalance(balanceBefore);
+        await tx.walletTransaction.create({
+          data: {
+            walletId: wallet.id,
+            type: "PRODUCT_PURCHASE",
+            amount,
+            description: `Product order: ${order.product.name} x${order.quantity}`,
+            balanceBefore,
+            balanceAfter: balanceBefore - amount,
+          },
+        });
+      } else if (mustRefund) {
+        const claim = await tx.productOrder.updateMany({
+          where: { id: orderId, paidAt: { not: null }, refundedAt: null },
+          data: { refundedAt: new Date(), status, ...note },
+        });
+        if (claim.count === 0) throw new Error("This order was already refunded. Refresh and try again.");
+        const wallet = await tx.wallet.upsert({
+          where: { userId: order.userId },
+          create: { userId: order.userId, balance: amount },
+          update: { balance: { increment: amount } },
+        });
+        await tx.walletTransaction.create({
+          data: {
+            walletId: wallet.id,
+            type: "REFUND",
+            amount,
+            description: `Refund — product order rejected: ${order.product.name} x${order.quantity}`,
+            balanceBefore: Number(wallet.balance) - amount,
+            balanceAfter: Number(wallet.balance),
+          },
+        });
+      } else {
+        await tx.productOrder.update({ where: { id: orderId }, data: { status, ...note } });
+      }
+    });
+  } catch (err) {
+    if (err instanceof InsufficientBalance) {
+      const short = amount - err.balance;
+      await tellCustomer({
+        userId: order.userId,
+        email: order.user.email,
+        orderId,
+        title: "Top up to confirm your order",
+        message: `We're ready to confirm your order for ${order.product.name}, but your wallet balance (৳${err.balance.toFixed(2)}) is lower than the total ৳${amount.toFixed(2)}. Please top up at least ৳${short.toFixed(2)}.`,
+        lines,
+      });
+      revalidatePath("/admin/products");
+      return {
+        error: `Customer's balance is too low (৳${err.balance.toFixed(2)} of ৳${amount.toFixed(2)}). Nothing was charged; they've been asked to top up.`,
+      };
+    }
+    return { error: err instanceof Error ? err.message : "Couldn't update the order." };
+  }
+
+  revalidatePath("/admin/products");
+  revalidatePath("/products");
+  revalidatePath("/wallet");
+
+  if (order.status !== status && status !== "PENDING") {
+    const text = ORDER_STATUS_TEXT[status];
+    const extra = mustCharge
+      ? ` ৳${amount.toFixed(2)} was paid from your wallet.`
+      : mustRefund
+        ? ` ৳${amount.toFixed(2)} was refunded to your wallet.`
+        : "";
+    const noteText = adminNote?.trim() || order.adminNote;
+    await tellCustomer({
+      userId: order.userId,
+      email: order.user.email,
+      orderId,
+      title: `${text.title}: ${order.product.name}`,
+      message: `${text.message}${extra}${noteText ? ` Note from our team: ${noteText}` : ""}`,
+      lines,
+    });
+  }
+
+  if (mustCharge) return { message: `Confirmed. ৳${amount.toFixed(2)} was taken from the customer's wallet.` };
+  if (mustRefund) return { message: `Done. ৳${amount.toFixed(2)} was refunded to the customer's wallet.` };
+  return { message: "Updated." };
+}
+
 const ORDER_STATUS_TEXT: Record<"IN_PROGRESS" | "COMPLETED" | "REJECTED", { title: string; message: string }> = {
-  IN_PROGRESS: { title: "Order in progress", message: "Your order is being processed." },
+  IN_PROGRESS: { title: "Order confirmed", message: "Your order is confirmed and being processed." },
   COMPLETED: { title: "Order completed", message: "Your order is complete. Thank you for shopping with Nirapode!" },
   REJECTED: { title: "Order rejected", message: "Sorry, your order could not be completed." },
 };

@@ -3,15 +3,14 @@
 import { useActionState, useState } from "react";
 import { requestWithdrawalAction } from "@/app/actions/withdrawals";
 import Link from "next/link";
+import {
+  WITHDRAWAL_METHODS,
+  WITHDRAWAL_METHOD_LABELS,
+  accountNameChoices,
+  payoutFieldLabels,
+} from "@/lib/payout-methods";
 
-const METHODS = [
-  { value: "BKASH", label: "bKash" },
-  { value: "NAGAD", label: "Nagad" },
-  { value: "ROCKET", label: "Rocket" },
-  { value: "GCASH", label: "GCash (₱ Pesos)" },
-  { value: "BANK_TRANSFER", label: "Bank Transfer" },
-  { value: "PAYNOW", label: "PayNow" },
-];
+const METHODS = WITHDRAWAL_METHODS.map((value) => ({ value, label: WITHDRAWAL_METHOD_LABELS[value] }));
 
 export function WithdrawForm({
   balance,
@@ -44,6 +43,8 @@ export function WithdrawForm({
   }
 
   const numAmount = parseFloat(amountVal) || 0;
+  const labels = payoutFieldLabels(method);
+  const nameChoices = accountNameChoices(method);
   const phpEstimated = bdtToPhpRate && numAmount > 0 ? numAmount * bdtToPhpRate : null;
 
   return (
@@ -119,27 +120,48 @@ export function WithdrawForm({
       {/* Account number */}
       <div>
         <label className="block text-sm font-medium text-foreground mb-1.5">
-          {method === "GCASH" ? "GCash Mobile Number (Philippines)" : "Account / Mobile Number"}
+          {labels.number}
         </label>
         <input
           name="accountNumber"
           type="text"
           required
-          placeholder={method === "GCASH" ? "e.g. 0917-123-4567 or +63 917 123 4567" : "e.g. 01700-000000"}
+          placeholder={labels.numberPlaceholder}
           className="w-full px-3.5 py-2.5 rounded-lg border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm"
         />
       </div>
 
       {/* Account name */}
       <div>
-        <label className="block text-sm font-medium text-foreground mb-1.5">Account Holder Name</label>
-        <input
-          name="accountName"
-          type="text"
-          required
-          placeholder="Name as registered on the account"
-          className="w-full px-3.5 py-2.5 rounded-lg border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm"
-        />
+        <label className="block text-sm font-medium text-foreground mb-1.5">{labels.name}</label>
+        {nameChoices ? (
+          // Electricity company / mobile operator: pick from the list.
+          <select
+            key={method}
+            name="accountName"
+            required
+            defaultValue=""
+            className="w-full px-3.5 py-2.5 rounded-lg border border-border text-foreground bg-white focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm"
+          >
+            <option value="" disabled>
+              Choose…
+            </option>
+            {nameChoices.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            key={method === "GCASH" ? "gcash" : "account"}
+            name="accountName"
+            type="text"
+            required
+            placeholder="Name as registered on the account"
+            className="w-full px-3.5 py-2.5 rounded-lg border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-sm"
+          />
+        )}
       </div>
 
       {state?.error && (

@@ -7,12 +7,13 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { notifyAdmin } from "@/lib/notifications";
 import { getBdtToPhpRate } from "@/lib/currency";
+import { WITHDRAWAL_METHODS, payoutAccountError } from "@/lib/payout-methods";
 
 type ActionState = { error?: string; success?: boolean } | null;
 
 const withdrawalSchema = z.object({
   amount: z.coerce.number().min(10, "Minimum withdrawal is ৳10"),
-  paymentMethod: z.enum(["BANK_TRANSFER", "BKASH", "NAGAD", "ROCKET", "GCASH", "PAYNOW"]),
+  paymentMethod: z.enum(WITHDRAWAL_METHODS),
   accountNumber: z.string().min(4, "Enter a valid account/mobile number"),
   accountName: z.string().min(2, "Enter the account holder's name"),
 });
@@ -34,6 +35,8 @@ export async function requestWithdrawalAction(
   if (!parse.success) return { error: parse.error.issues[0].message };
 
   const { amount, paymentMethod, accountNumber, accountName } = parse.data;
+  const accountError = payoutAccountError(paymentMethod, accountName);
+  if (accountError) return { error: accountError };
 
   const wallet = await prisma.wallet.findUnique({ where: { userId: session.userId } });
   if (!wallet || Number(wallet.balance) < amount) {

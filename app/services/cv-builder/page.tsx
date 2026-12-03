@@ -2,6 +2,7 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getSiteContactSettings } from "@/lib/site-contact";
 import { CvBuilderClient } from "./cv-builder-client";
+import { getCvFee, getSavedCv } from "@/lib/cv";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -11,7 +12,11 @@ export const metadata: Metadata = {
 
 export default async function CvBuilderPage() {
   const session = await getSession();
-  const contact = await getSiteContactSettings();
+  const [contact, fee, saved] = await Promise.all([
+    getSiteContactSettings(),
+    getCvFee(),
+    session ? getSavedCv(session.userId) : Promise.resolve(null),
+  ]);
 
   let userProfile = null;
   if (session) {
@@ -30,7 +35,7 @@ export default async function CvBuilderPage() {
 
   return (
     <div className="min-h-screen bg-muted">
-      <CvBuilderClient user={userProfile} whatsappNumber={contact.whatsappNumber} />
+      <CvBuilderClient user={userProfile} whatsappNumber={contact.whatsappNumber} saved={saved} fee={fee} />
     </div>
   );
 }

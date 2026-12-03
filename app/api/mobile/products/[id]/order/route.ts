@@ -69,7 +69,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     return Response.json({
       success: true,
-      message: "Order placed! Our team will confirm it and send you a payment invoice shortly.",
+      message: "Order placed! When our team confirms it, the total is paid from your wallet balance.",
     });
   } catch (err: unknown) {
     console.error("Mobile product order error:", err);

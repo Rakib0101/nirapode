@@ -23,7 +23,7 @@ export default async function ProductsPage() {
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Products</h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            Order from Nirapode — we&apos;ll confirm your order and send a payment invoice to your wallet.
+            Order from Nirapode — when we confirm your order, the total is paid from your wallet balance.
           </p>
         </div>
       </div>

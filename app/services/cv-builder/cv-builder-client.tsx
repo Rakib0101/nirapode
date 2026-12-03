@@ -3,7 +3,8 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import { formatWhatsAppLink } from "@/lib/site-contact-types";
-import { deductCvFeeAction } from "@/app/actions/cv-builder";
+import { deductCvFeeAction, saveCvAction } from "@/app/actions/cv-builder";
+import { defaultCv, type CvData } from "@/lib/cv-shared";
 
 type UserProfile = {
   fullName: string;
@@ -28,21 +29,32 @@ type Education = {
 export function CvBuilderClient({
   user,
   whatsappNumber,
+  saved,
+  fee,
 }: {
   user: UserProfile;
   whatsappNumber: string;
+  // The user's saved CV, if any; otherwise the form starts from an example.
+  saved: CvData | null;
+  // Charged on every download / print (admin-set).
+  fee: number;
 }) {
   const printRef = useRef<HTMLDivElement>(null);
+  const initial = saved ?? defaultCv(user);
 
   // Form state
-  const [fullName, setFullName] = useState(user?.fullName || "");
-  const [phone, setPhone] = useState(user?.phone || "");
-  const [email, setEmail] = useState(user?.email || "");
-  const [address, setAddress] = useState("Singapore");
-  const [finPassport, setFinPassport] = useState("");
-  const [dob, setDob] = useState("");
-  const [nationality, setNationality] = useState("Bangladeshi");
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [fullName, setFullName] = useState(initial.fullName);
+  const [phone, setPhone] = useState(initial.phone);
+  const [email, setEmail] = useState(initial.email);
+  const [fatherName, setFatherName] = useState(initial.fatherName);
+  const [motherName, setMotherName] = useState(initial.motherName);
+  const [presentAddress, setPresentAddress] = useState(initial.presentAddress);
+  const [permanentAddress, setPermanentAddress] = useState(initial.permanentAddress);
+  const [drivingLicense, setDrivingLicense] = useState(initial.drivingLicense);
+  const [finPassport, setFinPassport] = useState(initial.finPassport);
+  const [dob, setDob] = useState(initial.dob);
+  const [nationality, setNationality] = useState(initial.nationality);
+  const [photo, setPhoto] = useState<string | null>(initial.photo);
   const [photoError, setPhotoError] = useState<string | null>(null);
 
   // Shrinks the chosen photo in the browser to a passport-size JPEG data URL.
@@ -78,44 +90,15 @@ export function CvBuilderClient({
     };
     img.src = url;
   }
-  const [sector, setSector] = useState("Construction / Process");
-  const [summary, setSummary] = useState(
-    "Hardworking, dedicated, and safety-conscious worker with extensive hands-on experience in Singapore. Proven track record of high productivity, teamwork, and adherence to Workplace Safety & Health regulations."
-  );
+  const [sector, setSector] = useState(initial.sector);
+  const [summary, setSummary] = useState(initial.summary);
 
-  const [skills, setSkills] = useState<string[]>([
-    "Workplace Safety & Health (CSOC / BCSS)",
-    "CoreTrade Certified / SEC(K)",
-    "Site Supervision & Quality Control",
-    "Equipment & Tools Operation",
-    "English & Basic Mandarin Communication",
-  ]);
+  const [skills, setSkills] = useState<string[]>(initial.skills);
   const [newSkill, setNewSkill] = useState("");
 
-  const [experiences, setExperiences] = useState<WorkExp[]>([
-    {
-      company: "Apex Engineering & Construction Pte Ltd",
-      role: "Senior Construction Worker / Team Lead",
-      location: "Singapore",
-      years: "2021 – Present",
-      description: "Supervised daily site activities, ensured strict compliance with MOM safety regulations, and coordinated structural works with project engineers.",
-    },
-    {
-      company: "Sinoma Builders Pte Ltd",
-      role: "General Construction Worker",
-      location: "Singapore",
-      years: "2018 – 2021",
-      description: "Assisted in formwork, concrete pouring, site preparation, and scaffolding operations with zero incident record.",
-    },
-  ]);
+  const [experiences, setExperiences] = useState<WorkExp[]>(initial.experiences);
 
-  const [educations, setEducations] = useState<Education[]>([
-    {
-      degree: "Secondary School Certificate (SSC)",
-      institute: "Dhaka Board, Bangladesh",
-      year: "2016",
-    },
-  ]);
+  const [educations, setEducations] = useState<Education[]>(initial.educations);
 
   function addSkill() {
     if (!newSkill.trim()) return;
@@ -169,6 +152,33 @@ export function CvBuilderClient({
   const [needDeposit, setNeedDeposit] = useState(false);
   const [deductedSuccess, setDeductedSuccess] = useState<string | null>(null);
 
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<{ text: string; error: boolean } | null>(null);
+
+  function collectCv(): CvData {
+    return {
+      fullName, phone, email, fatherName, motherName, presentAddress, permanentAddress,
+      drivingLicense, finPassport, dob, nationality, sector, summary, skills, experiences, educations, photo,
+    };
+  }
+
+  async function handleSaveCv() {
+    setSaveMsg(null);
+    if (!user) {
+      setSaveMsg({ text: "Please log in to save your CV.", error: true });
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await saveCvAction(collectCv());
+      setSaveMsg(res.error ? { text: res.error, error: true } : { text: "CV saved to your account. Saving is free.", error: false });
+    } catch {
+      setSaveMsg({ text: "Couldn't save. Please try again.", error: true });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleDownloadCv() {
     setDeductError(null);
     setDeductedSuccess(null);
@@ -182,13 +192,14 @@ export function CvBuilderClient({
     setDeducting(true);
     try {
       const res = await deductCvFeeAction();
+      if (!res.error) await saveCvAction(collectCv()).catch(() => undefined);
       if (res.error) {
         setDeductError(res.error);
         if (res.needDeposit) setNeedDeposit(true);
         return;
       }
 
-      setDeductedSuccess(`৳${res.fee?.toFixed(2) ?? "30.00"} deducted from your platform wallet. Opening PDF download...`);
+      setDeductedSuccess(`৳${(res.fee ?? fee).toFixed(2)} deducted from your platform wallet. Opening PDF download...`);
       // Trigger print / save as PDF
       setTimeout(() => {
         window.print();
@@ -334,15 +345,75 @@ Please help me review and connect with prospective employers.`;
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1">Current Address</label>
+                <label className="block text-xs font-semibold text-muted-foreground mb-1">Date of Birth</label>
                 <input
                   type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="e.g. Tuas, Singapore"
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                  placeholder="e.g. 12 Mar 1995"
                   className="w-full text-sm px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-1 focus:ring-brand"
                 />
               </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-muted-foreground mb-1">Father&apos;s Name</label>
+                <input
+                  type="text"
+                  value={fatherName}
+                  onChange={(e) => setFatherName(e.target.value)}
+                  className="w-full text-sm px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-1 focus:ring-brand"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-muted-foreground mb-1">Mother&apos;s Name</label>
+                <input
+                  type="text"
+                  value={motherName}
+                  onChange={(e) => setMotherName(e.target.value)}
+                  className="w-full text-sm px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-1 focus:ring-brand"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground mb-1">
+                Present Address <span className="font-normal">(optional)</span>
+              </label>
+              <input
+                type="text"
+                value={presentAddress}
+                onChange={(e) => setPresentAddress(e.target.value)}
+                placeholder="e.g. Tuas, Singapore"
+                className="w-full text-sm px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-1 focus:ring-brand"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground mb-1">
+                Permanent Address <span className="font-normal">(optional)</span>
+              </label>
+              <input
+                type="text"
+                value={permanentAddress}
+                onChange={(e) => setPermanentAddress(e.target.value)}
+                placeholder="e.g. Village, Upazila, District, Bangladesh"
+                className="w-full text-sm px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-1 focus:ring-brand"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground mb-1">
+                Driving Licence <span className="font-normal">(optional)</span>
+              </label>
+              <input
+                type="text"
+                value={drivingLicense}
+                onChange={(e) => setDrivingLicense(e.target.value)}
+                placeholder="e.g. Class 3 / Bangladesh licence no."
+                className="w-full text-sm px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-1 focus:ring-brand"
+              />
             </div>
 
             <div>
@@ -552,7 +623,7 @@ Please help me review and connect with prospective employers.`;
                   {phone && <p>📞 {phone}</p>}
                   {email && <p>✉️ {email}</p>}
                   {finPassport && <p>🪪 FIN/PP: {finPassport}</p>}
-                  <p>📍 {address}</p>
+                  {presentAddress && <p>📍 {presentAddress}</p>}
                 </div>
               </div>
 
@@ -563,6 +634,23 @@ Please help me review and connect with prospective employers.`;
                     Professional Summary
                   </h3>
                   <p className="text-xs leading-relaxed text-foreground/90">{summary}</p>
+                </div>
+              )}
+
+              {/* Personal details — only the fields the user filled in */}
+              {(fatherName || motherName || dob || nationality || permanentAddress || drivingLicense) && (
+                <div className="space-y-1.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-brand border-b border-border/80 pb-1">
+                    Personal Details
+                  </h3>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+                    {fatherName && (<><dt className="text-muted-foreground">Father&apos;s Name</dt><dd className="text-foreground">{fatherName}</dd></>)}
+                    {motherName && (<><dt className="text-muted-foreground">Mother&apos;s Name</dt><dd className="text-foreground">{motherName}</dd></>)}
+                    {dob && (<><dt className="text-muted-foreground">Date of Birth</dt><dd className="text-foreground">{dob}</dd></>)}
+                    {nationality && (<><dt className="text-muted-foreground">Nationality</dt><dd className="text-foreground">{nationality}</dd></>)}
+                    {permanentAddress && (<><dt className="text-muted-foreground">Permanent Address</dt><dd className="text-foreground">{permanentAddress}</dd></>)}
+                    {drivingLicense && (<><dt className="text-muted-foreground">Driving Licence</dt><dd className="text-foreground">{drivingLicense}</dd></>)}
+                  </dl>
                 </div>
               )}
 
@@ -671,7 +759,20 @@ Please help me review and connect with prospective employers.`;
       </div>
 
       {/* Action buttons — below the form/preview so users review their CV first */}
+      {saveMsg && (
+        <p className={`print:hidden mt-4 text-center text-xs font-medium ${saveMsg.error ? "text-red-600" : "text-green-700"}`}>
+          {saveMsg.text}
+        </p>
+      )}
       <div className="print:hidden mt-4 pt-6 border-t border-border flex flex-wrap items-center justify-center gap-2.5">
+        <button
+          type="button"
+          onClick={handleSaveCv}
+          disabled={saving}
+          className="inline-flex items-center gap-2 border border-brand text-brand hover:bg-brand-50 text-sm font-semibold px-4 py-2.5 rounded-xl transition-all cursor-pointer disabled:opacity-60"
+        >
+          {saving ? "Saving…" : "Save CV (free)"}
+        </button>
         <button
           type="button"
           onClick={handleDownloadCv}
@@ -681,7 +782,7 @@ Please help me review and connect with prospective employers.`;
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
           </svg>
-          <span>{deducting ? "Processing Payment…" : "Download / Print PDF"}</span>
+          <span>{deducting ? "Processing Payment…" : `Download / Print PDF (৳${fee.toFixed(0)})`}</span>
         </button>
 
         <a

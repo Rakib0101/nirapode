@@ -5,7 +5,7 @@
 // lib/admin-permissions.ts.
 export const ADMIN_SECTIONS = [
   { key: "users", label: "Users", hrefs: ["/admin/users"] },
-  { key: "shares", label: "Shares & purchase requests", hrefs: ["/admin/shares", "/admin/purchases"] },
+  { key: "shares", label: "Shares & purchase requests", hrefs: ["/admin/shares", "/admin/share4-chart", "/admin/purchases"] },
   { key: "deposits", label: "Deposits", hrefs: ["/admin/deposits"] },
   { key: "withdrawals", label: "Withdrawals", hrefs: ["/admin/withdrawals"] },
   { key: "checkouts", label: "Checkouts", hrefs: ["/admin/checkouts"] },

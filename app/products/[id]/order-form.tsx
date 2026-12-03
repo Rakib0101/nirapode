@@ -54,8 +54,8 @@ export function OrderForm({
         </div>
         <p className="font-semibold text-foreground">Order placed!</p>
         <p className="text-sm text-muted-foreground mt-1">{state.message}</p>
-        <Link href="/wallet/checkout" className="inline-block mt-4 text-sm font-semibold text-brand hover:underline">
-          View my invoices →
+        <Link href="/wallet" className="inline-block mt-4 text-sm font-semibold text-brand hover:underline">
+          Check my wallet balance →
         </Link>
       </div>
     );
@@ -119,7 +119,7 @@ export function OrderForm({
         {pending ? "Placing order…" : "Order Now"}
       </button>
       <p className="text-[11px] text-muted-foreground text-center">
-        No payment is taken now. Our team confirms your order, then sends an invoice you pay from your wallet.
+        No payment is taken now. When our team confirms your order, the total is paid from your wallet balance. If your balance is too low, we&apos;ll ask you to top up.
       </p>
     </form>
   );

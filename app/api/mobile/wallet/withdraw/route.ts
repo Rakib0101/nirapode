@@ -3,6 +3,7 @@ import { getMobileSession, unauthorizedJson } from "@/lib/mobile-session";
 import { notifyAdmin } from "@/lib/notifications";
 import { getBdtToPhpRate } from "@/lib/currency";
 import { z } from "zod";
+import { WITHDRAWAL_METHODS, payoutAccountError } from "@/lib/payout-methods";
 
 // GET returns what the withdraw form needs up front: current balance and the
 // real GCASH BDT->PHP rate (an admin-configured SiteSetting, not a constant).
@@ -30,7 +31,7 @@ export async function GET(req: Request) {
 // checked here, not deducted — that happens on admin approval.
 const withdrawalSchema = z.object({
   amount: z.coerce.number().min(10, "Minimum withdrawal is ৳10"),
-  paymentMethod: z.enum(["BANK_TRANSFER", "BKASH", "NAGAD", "ROCKET", "GCASH", "PAYNOW"]),
+  paymentMethod: z.enum(WITHDRAWAL_METHODS),
   accountNumber: z.string().min(4, "Enter a valid account/mobile number"),
   accountName: z.string().min(2, "Enter the account holder's name"),
 });
@@ -45,6 +46,8 @@ export async function POST(req: Request) {
     if (!parse.success) return Response.json({ error: parse.error.issues[0].message }, { status: 400 });
 
     const { amount, paymentMethod, accountNumber, accountName } = parse.data;
+    const accountError = payoutAccountError(paymentMethod, accountName);
+    if (accountError) return Response.json({ error: accountError }, { status: 400 });
 
     const wallet = await prisma.wallet.findUnique({ where: { userId: session.userId } });
     if (!wallet || Number(wallet.balance) < amount) {

@@ -123,10 +123,11 @@ export default async function AdminProductsPage() {
                   </div>
 
                   <div className="mt-3 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-3">
-                    <OrderStatusButtons orderId={o.id} status={o.status} />
-                    <Link href="/admin/checkouts" className="text-xs font-semibold text-brand hover:underline">
-                      Issue checkout invoice →
-                    </Link>
+                    <OrderStatusButtons orderId={o.id} status={o.status} paid={Boolean(o.paidAt && !o.refundedAt)} />
+                    {o.paidAt && !o.refundedAt && (
+                      <span className="text-xs font-semibold text-green-700">✓ Paid from wallet</span>
+                    )}
+                    {o.refundedAt && <span className="text-xs font-semibold text-muted-foreground">Refunded to wallet</span>}
                   </div>
                 </div>
               ))}

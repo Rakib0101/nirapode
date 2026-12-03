@@ -29,6 +29,8 @@ import { getTransferFeeSetting } from "@/lib/wallet";
 import { ReminderCronPanel } from "./reminder-cron-panel";
 import { getReminderCronKey } from "@/lib/reminders";
 import { SettingsTabs } from "./settings-tabs";
+import { CvFeeForm } from "./cv-fee-form";
+import { getCvFee } from "@/lib/cv";
 import { headers } from "next/headers";
 
 async function getBankRates() {
@@ -105,6 +107,8 @@ export default async function AdminSettingsPage() {
     getModuleNotificationOverride("SHARE4"),
     getModuleNotificationOverride("SHARE6"),
   ]);
+
+  const cvFee = await getCvFee();
 
   return (
     <div className="w-full max-w-7xl mx-auto pb-12">
@@ -196,6 +200,24 @@ export default async function AdminSettingsPage() {
               </div>
               <div className="p-5 sm:p-7">
                 <TransferFeeForm setting={transferFee} />
+              </div>
+            </div>
+
+            {/* CV builder: fee per download / print */}
+            <div className="xl:col-span-2 bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
+              <div className="px-6 py-4.5 border-b border-border bg-muted/20">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-sky-50 flex items-center justify-center shrink-0 text-lg">📄</div>
+                  <div>
+                    <h2 className="font-semibold text-foreground text-sm sm:text-base">CV Download Fee</h2>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Charged on every CV download or print (website and app)
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="p-5 sm:p-7">
+                <CvFeeForm fee={cvFee} />
               </div>
             </div>
           </div>

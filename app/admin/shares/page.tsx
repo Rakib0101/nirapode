@@ -70,7 +70,12 @@ export default async function AdminSharesPage() {
             {projects.length} projects · {pendingListings.length} pending resell listings · {pendingTrades.length} pending trades
           </p>
         </div>
-        <ResetDemoSharesButton />
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/share4-chart" className="text-sm font-semibold border border-border text-foreground px-3 py-2 rounded-lg hover:bg-muted transition-colors">
+            Share 4 price chart
+          </Link>
+          <ResetDemoSharesButton />
+        </div>
       </div>
 
       {/* Pending resell listings (the dashboard alert links here) */}

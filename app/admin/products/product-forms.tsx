@@ -218,32 +218,39 @@ export function ProductRow({ product }: { product: Product }) {
   );
 }
 
-export function OrderStatusButtons({ orderId, status }: { orderId: string; status: string }) {
+export function OrderStatusButtons({ orderId, status, paid }: { orderId: string; status: string; paid: boolean }) {
   const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ error?: string; message?: string } | null>(null);
+  // Confirming charges the customer's wallet (once); rejecting a paid order refunds it.
   const next: { label: string; value: "IN_PROGRESS" | "COMPLETED" | "REJECTED"; cls: string }[] = [
-    { label: "Processing", value: "IN_PROGRESS", cls: "border-border hover:bg-muted" },
-    { label: "Completed", value: "COMPLETED", cls: "border-green-200 text-green-700 hover:bg-green-50" },
-    { label: "Reject", value: "REJECTED", cls: "border-red-200 text-red-600 hover:bg-red-50" },
+    { label: paid ? "Processing" : "Confirm & charge wallet", value: "IN_PROGRESS", cls: "border-border hover:bg-muted" },
+    { label: paid ? "Completed" : "Complete & charge wallet", value: "COMPLETED", cls: "border-green-200 text-green-700 hover:bg-green-50" },
+    { label: paid ? "Reject & refund" : "Reject", value: "REJECTED", cls: "border-red-200 text-red-600 hover:bg-red-50" },
   ];
 
   return (
-    <div className="flex flex-wrap gap-2">
-      {next
-        .filter((n) => n.value !== status)
-        .map((n) => (
-          <button
-            key={n.value}
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try { await updateProductOrderStatusAction(orderId, n.value); } finally { setBusy(false); }
-            }}
-            className={`text-xs font-semibold px-3 py-1.5 rounded-lg border disabled:opacity-50 cursor-pointer ${n.cls}`}
-          >
-            {n.label}
-          </button>
-        ))}
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {next
+          .filter((n) => n.value !== status)
+          .map((n) => (
+            <button
+              key={n.value}
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setResult(null);
+                try { setResult(await updateProductOrderStatusAction(orderId, n.value)); } finally { setBusy(false); }
+              }}
+              className={`text-xs font-semibold px-3 py-1.5 rounded-lg border disabled:opacity-50 cursor-pointer ${n.cls}`}
+            >
+              {n.label}
+            </button>
+          ))}
+      </div>
+      {result?.error && <p className="text-xs text-red-600">{result.error}</p>}
+      {result?.message && <p className="text-xs text-green-700">{result.message}</p>}
     </div>
   );
 }

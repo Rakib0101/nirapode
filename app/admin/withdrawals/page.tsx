@@ -23,6 +23,8 @@ const METHOD_LABELS: Record<string, string> = {
   ROCKET: "Rocket",
   GCASH: "GCash",
   PAYNOW: "PayNow",
+  METER_RECHARGE: "Electricity Meter",
+  MOBILE_RECHARGE: "Mobile Recharge",
 };
 
 export default async function AdminWithdrawalsPage() {
