@@ -50,7 +50,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slotInd
     // for the matching web-side fix.
     const sameTimeAsBefore =
       Boolean(existing?.remindAt) && Boolean(remindAt) && existing!.remindAt!.getTime() === remindAt!.getTime();
-    const alreadyDeliveredForThisTime = Boolean(existing?.lastSentAt) && sameTimeAsBefore;
+    // Only a real scheduled delivery counts: the cron disarms the slot and
+    // stamps lastSentAt at or after remindAt. A "Test" send also stamps
+    // lastSentAt (earlier, while the slot is still armed) and must not stop
+    // the real reminder from firing when the user saves again.
+    const alreadyDeliveredForThisTime =
+      sameTimeAsBefore &&
+      !existing!.isActive &&
+      Boolean(existing!.lastSentAt) &&
+      existing!.lastSentAt!.getTime() >= existing!.remindAt!.getTime();
     const isActive = Boolean(note && remindAt) && !alreadyDeliveredForThisTime;
 
     await prisma.reminder.upsert({
