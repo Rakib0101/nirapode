@@ -24,6 +24,7 @@ export default async function AdminProductsPage() {
       include: {
         product: { select: { name: true } },
         user: { select: { email: true } },
+        checkoutItem: { select: { id: true } },
       },
     }),
   ]);
@@ -42,8 +43,8 @@ export default async function AdminProductsPage() {
             </div>
             <h1 className="text-2xl font-bold text-foreground">Products & Orders</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Items listed for sale on the homepage. Customers place an order, you confirm it, then issue a checkout
-              invoice they pay from their wallet.
+              Items listed for sale on the homepage. Customers place an order; confirming it takes the total from
+              their wallet. If their balance is too low they are asked to top up.
             </p>
           </div>
           <AddProductForm />
@@ -123,7 +124,14 @@ export default async function AdminProductsPage() {
                   </div>
 
                   <div className="mt-3 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-3">
-                    <OrderStatusButtons orderId={o.id} status={o.status} paid={Boolean(o.paidAt && !o.refundedAt)} />
+                    <OrderStatusButtons
+                      orderId={o.id}
+                      status={o.status}
+                      paid={Boolean(o.paidAt && !o.refundedAt)}
+                      // Same rule as the action: only an order leaving Pending (or a
+                      // rejected one) that isn't on a checkout invoice gets charged.
+                      chargeable={(o.status === "PENDING" || o.status === "REJECTED") && !o.checkoutItem && !(o.paidAt && !o.refundedAt)}
+                    />
                     {o.paidAt && !o.refundedAt && (
                       <span className="text-xs font-semibold text-green-700">✓ Paid from wallet</span>
                     )}

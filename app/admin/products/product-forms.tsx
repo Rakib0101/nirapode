@@ -218,13 +218,23 @@ export function ProductRow({ product }: { product: Product }) {
   );
 }
 
-export function OrderStatusButtons({ orderId, status, paid }: { orderId: string; status: string; paid: boolean }) {
+export function OrderStatusButtons({
+  orderId,
+  status,
+  paid,
+  chargeable,
+}: {
+  orderId: string;
+  status: string;
+  paid: boolean;
+  chargeable: boolean;
+}) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ error?: string; message?: string } | null>(null);
   // Confirming charges the customer's wallet (once); rejecting a paid order refunds it.
   const next: { label: string; value: "IN_PROGRESS" | "COMPLETED" | "REJECTED"; cls: string }[] = [
-    { label: paid ? "Processing" : "Confirm & charge wallet", value: "IN_PROGRESS", cls: "border-border hover:bg-muted" },
-    { label: paid ? "Completed" : "Complete & charge wallet", value: "COMPLETED", cls: "border-green-200 text-green-700 hover:bg-green-50" },
+    { label: chargeable ? "Confirm & charge wallet" : "Processing", value: "IN_PROGRESS", cls: "border-border hover:bg-muted" },
+    { label: chargeable ? "Complete & charge wallet" : "Completed", value: "COMPLETED", cls: "border-green-200 text-green-700 hover:bg-green-50" },
     { label: paid ? "Reject & refund" : "Reject", value: "REJECTED", cls: "border-red-200 text-red-600 hover:bg-red-50" },
   ];
 
