@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getMobileSession, unauthorizedJson } from "@/lib/mobile-session";
 import { notifyAdmin } from "@/lib/notifications";
 import { resolvePickPutRate, todayDate } from "@/lib/pick-put";
-import { DIRECTION_LABELS, formatTravelDate, roundKg } from "@/lib/pick-put-utils";
+import { routeLabel, formatTravelDate, roundKg } from "@/lib/pick-put-utils";
 import { z } from "zod";
 
 // Mirrors app/pick-put/page.tsx (GET) and app/actions/pick-put.ts
@@ -30,6 +30,7 @@ export async function GET(req: Request) {
       trips: trips.map((t) => ({
         id: t.id,
         direction: t.direction,
+        routeText: t.routeText,
         traveler: t.traveler.fullName,
         travelDate: t.travelDate.toISOString(),
         flightInfo: t.flightInfo,
@@ -50,6 +51,7 @@ const tripSchema = z.object({
   direction: z.enum(["SG_TO_BD", "BD_TO_SG"], { message: "Choose a travel direction" }),
   travelDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Select your travel date"),
   flightInfo: z.string().trim().max(100).optional(),
+  routeText: z.string().trim().max(120).optional(),
   totalKg: z.coerce.number().min(1, "Offer at least 1 kg").max(100, "Maximum 100 kg"),
   notes: z.string().trim().max(500).optional(),
 });
@@ -63,7 +65,7 @@ export async function POST(req: Request) {
     const parse = tripSchema.safeParse(body);
     if (!parse.success) return Response.json({ error: parse.error.issues[0].message }, { status: 400 });
 
-    const { direction, flightInfo, notes } = parse.data;
+    const { direction, flightInfo, notes, routeText } = parse.data;
     const travelDate = new Date(parse.data.travelDate);
     const totalKg = roundKg(parse.data.totalKg);
     if (travelDate < todayDate()) return Response.json({ error: "Travel date can't be in the past." }, { status: 400 });
@@ -74,6 +76,7 @@ export async function POST(req: Request) {
       data: {
         travelerId: session.userId,
         direction,
+        routeText: routeText || null,
         travelDate,
         flightInfo: flightInfo ?? null,
         totalKg,
@@ -87,7 +90,7 @@ export async function POST(req: Request) {
       heading: "New Pick & Put Trip",
       lines: [
         { label: "Traveler", value: `${session.fullName} (${session.email})` },
-        { label: "Route", value: DIRECTION_LABELS[direction] },
+        { label: "Route", value: routeLabel({ direction, routeText }) },
         { label: "Date", value: formatTravelDate(travelDate) },
         { label: "Space", value: `${totalKg} kg` },
         { label: "Rate", value: ratePerKg > 0 ? `৳${ratePerKg.toFixed(2)}/kg` : "Not set — set it on approval" },

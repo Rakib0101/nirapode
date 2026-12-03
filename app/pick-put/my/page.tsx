@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 import { waLink } from "@/lib/whatsapp";
 import {
   BOOKING_STATUS_STYLES,
-  DIRECTION_LABELS,
+  routeLabel,
   TRIP_STATUS_STYLES,
   formatTravelDate,
   roundKg,
@@ -70,7 +70,7 @@ export default async function MyPickPutPage() {
                         {Number(b.weightKg)} kg with {b.trip.traveler.fullName}
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {DIRECTION_LABELS[b.trip.direction]} · {formatTravelDate(b.trip.travelDate)}
+                        {routeLabel(b.trip)} · {formatTravelDate(b.trip.travelDate)}
                         {b.trip.flightInfo ? ` · ${b.trip.flightInfo}` : ""}
                       </p>
                       <p className="text-sm text-foreground mt-2">{b.itemDescription}</p>
@@ -124,7 +124,7 @@ export default async function MyPickPutPage() {
                     <div className="px-5 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div>
                         <p className="font-semibold text-foreground">
-                          {DIRECTION_LABELS[trip.direction]} · {formatTravelDate(trip.travelDate)}
+                          {routeLabel(trip)} · {formatTravelDate(trip.travelDate)}
                         </p>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           {roundKg(Number(trip.bookedKg))} / {Number(trip.totalKg)} kg booked · ৳{Number(trip.ratePerKg).toFixed(2)}/kg

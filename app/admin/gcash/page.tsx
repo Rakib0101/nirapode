@@ -92,10 +92,16 @@ export default async function AdminGcashPage({
                     <dd className="text-foreground">
                       {r.user.fullName} <span className="text-muted-foreground text-xs">{r.user.email}</span>
                     </dd>
-                    <dt className="text-muted-foreground">Paid via</dt>
-                    <dd className="text-foreground">
-                      {gcashMethodLabel(r.paymentMethod)} from <span className="font-mono">{r.payerAccount}</span>
-                    </dd>
+                    {/* Only on older requests: the form no longer asks for these. */}
+                    {r.paymentMethod && (
+                      <>
+                        <dt className="text-muted-foreground">Paid via</dt>
+                        <dd className="text-foreground">
+                          {gcashMethodLabel(r.paymentMethod)}
+                          {r.payerAccount && <> from <span className="font-mono">{r.payerAccount}</span></>}
+                        </dd>
+                      </>
+                    )}
                     <dt className="text-muted-foreground">Send to GCash</dt>
                     <dd className="text-foreground font-semibold">
                       <span className="font-mono">{r.recipientGcashNumber}</span> — {r.recipientName}

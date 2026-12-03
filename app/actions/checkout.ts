@@ -242,22 +242,27 @@ export async function generatePaymentLinkAction(checkoutId: string): Promise<{ e
   return { token: updated.token };
 }
 
-// ─── Admin: delete a draft checkout ────────────────────────────────────────────
-// Only DRAFT checkouts can be deleted — once a link has been generated
-// (AWAITING_PAYMENT) or payment is involved, it must be handled through the
-// normal approve/reject flow instead, never deleted outright. Deleting a
-// DRAFT cascades its CheckoutItem rows (onDelete: Cascade), which frees the
-// linked taxi/air-ticket/service requests to be added to a new checkout.
+// ─── Admin: delete an unpaid checkout ──────────────────────────────────────────
+// Drafts, invoices the customer never paid (AWAITING_PAYMENT) and cancelled
+// ones can be deleted: no money or proof is attached to them. Anything with a
+// proof or a payment goes through approve/reject instead. Deleting cascades
+// its CheckoutItem rows (onDelete: Cascade), which frees the linked
+// taxi/air-ticket/service requests to be added to a new checkout.
+const DELETABLE_CHECKOUT_STATUSES = ["DRAFT", "AWAITING_PAYMENT", "CANCELLED"] as const;
+
 export async function deleteCheckoutAction(checkoutId: string): Promise<{ error?: string }> {
   await requireAdmin();
 
   const checkout = await prisma.checkout.findUnique({ where: { id: checkoutId }, select: { status: true } });
   if (!checkout) return { error: "Checkout not found." };
-  if (checkout.status !== "DRAFT") {
-    return { error: "Only draft checkouts can be deleted — this one already has a payment link or proof." };
+  // Guarded on status in the delete itself, so a customer paying or uploading
+  // proof at the same moment wins and the checkout is kept.
+  const { count } = await prisma.checkout.deleteMany({
+    where: { id: checkoutId, status: { in: [...DELETABLE_CHECKOUT_STATUSES] } },
+  });
+  if (count === 0) {
+    return { error: "This checkout already has a payment or proof, so it can't be deleted. Approve or reject it instead." };
   }
-
-  await prisma.checkout.delete({ where: { id: checkoutId } });
 
   revalidatePath("/admin/checkouts");
   return {};

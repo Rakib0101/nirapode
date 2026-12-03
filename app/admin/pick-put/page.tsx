@@ -3,6 +3,7 @@ import { resolvePickPutRate, todayDate } from "@/lib/pick-put";
 import {
   BOOKING_STATUS_STYLES,
   DIRECTION_LABELS,
+  routeLabel,
   formatTravelDate,
   roundKg,
 } from "@/lib/pick-put-utils";
@@ -120,7 +121,7 @@ export default async function AdminPickPutPage() {
                   <p className="font-semibold text-foreground">{t.traveler.fullName}</p>
                   <p className="text-xs text-muted-foreground">{t.traveler.email} · {t.traveler.phone ?? "no phone"}</p>
                   <p className="text-sm text-foreground mt-2">
-                    {DIRECTION_LABELS[t.direction]} · {formatTravelDate(t.travelDate)} · {Number(t.totalKg)} kg
+                    {routeLabel(t)} · {formatTravelDate(t.travelDate)} · {Number(t.totalKg)} kg
                     {t.flightInfo ? ` · ${t.flightInfo}` : ""}
                   </p>
                   {t.notes && <p className="text-xs text-muted-foreground mt-1">{t.notes}</p>}
@@ -159,7 +160,7 @@ export default async function AdminPickPutPage() {
                     {b.customer.fullName} ({b.customer.phone ?? "no phone"}) → traveler {b.trip.traveler.fullName} ({b.trip.traveler.phone ?? "no phone"})
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {DIRECTION_LABELS[b.trip.direction]} · {formatTravelDate(b.trip.travelDate)}
+                    {routeLabel(b.trip)} · {formatTravelDate(b.trip.travelDate)}
                   </p>
                   <p className="text-sm text-foreground mt-1">{b.itemDescription}</p>
                   <p className="text-xs text-muted-foreground">
@@ -187,7 +188,7 @@ export default async function AdminPickPutPage() {
               <div key={t.id} className="px-6 py-3 flex items-center justify-between gap-4">
                 <div className="min-w-0 text-sm">
                   <p className="font-medium text-foreground">
-                    {t.traveler.fullName} · {DIRECTION_LABELS[t.direction]} · {formatTravelDate(t.travelDate)}
+                    {t.traveler.fullName} · {routeLabel(t)} · {formatTravelDate(t.travelDate)}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {roundKg(Number(t.bookedKg))} / {Number(t.totalKg)} kg booked · ৳{Number(t.ratePerKg).toFixed(2)}/kg

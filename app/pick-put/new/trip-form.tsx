@@ -64,6 +64,13 @@ export function TripForm({ rates, minDate }: { rates: Rate[]; minDate: string })
           ))}
         </div>
         <input type="hidden" name="direction" value={direction ?? ""} />
+        <input
+          name="routeText"
+          type="text"
+          maxLength={120}
+          placeholder="Type your route (optional), e.g. Singapore → Dhaka → Sylhet"
+          className={`${INPUT} mt-3`}
+        />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

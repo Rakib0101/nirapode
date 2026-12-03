@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getMobileSession, unauthorizedJson } from "@/lib/mobile-session";
+import { mediaUrl } from "@/lib/storage";
 
 // The customer's own product orders. The web has no equivalent page yet —
 // orders surface there through the admin-issued checkout invoice — but on
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
       orders: orders.map((o) => ({
         id: o.id,
         product: o.product.name,
-        imageUrl: o.product.imageUrl,
+        imageUrl: mediaUrl(o.product.imageUrl),
         quantity: o.quantity,
         unitPrice: Number(o.unitPrice),
         totalAmount: Number(o.totalAmount),

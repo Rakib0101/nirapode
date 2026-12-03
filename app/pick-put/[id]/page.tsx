@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { todayDate } from "@/lib/pick-put";
-import { DIRECTION_LABELS, formatTravelDate, roundKg } from "@/lib/pick-put-utils";
+import { routeLabel, formatTravelDate, roundKg } from "@/lib/pick-put-utils";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { BookingForm } from "./booking-form";
@@ -34,7 +34,7 @@ export default async function PickPutTripPage({ params }: { params: Promise<{ id
 
         <div className="bg-white rounded-2xl border border-border p-6 mb-5">
           <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-brand-50 text-brand">
-            {DIRECTION_LABELS[trip.direction]}
+            {routeLabel(trip)}
           </span>
           <h1 className="text-xl font-bold text-foreground mt-3">{trip.traveler.fullName}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">

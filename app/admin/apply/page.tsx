@@ -37,7 +37,7 @@ export default async function AdminApplyPage() {
   return (
     <div className="max-w-6xl mx-auto space-y-8">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Apply / Services</h1>
+        <h1 className="text-2xl font-bold text-foreground">Visa Apply</h1>
         <p className="text-sm text-muted-foreground mt-0.5">
           {services.length} services · {pending} pending member applications · {pendingRequests} pending public requests
         </p>

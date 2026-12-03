@@ -9,7 +9,7 @@ import { z } from "zod";
 import { creditWallet, debitWallet } from "@/lib/wallet";
 import { notifyAdmin, notifyUser } from "@/lib/notifications";
 import { resolvePickPutRate, todayDate } from "@/lib/pick-put";
-import { DIRECTION_LABELS, bookingTotal, formatTravelDate, roundKg } from "@/lib/pick-put-utils";
+import { routeLabel, bookingTotal, formatTravelDate, roundKg } from "@/lib/pick-put-utils";
 
 type ActionState = { error?: string; success?: boolean; message?: string } | null;
 type Result = { error?: string; success?: boolean };
@@ -100,6 +100,7 @@ const tripSchema = z.object({
   direction: z.enum(["SG_TO_BD", "BD_TO_SG"], { message: "Choose a travel direction" }),
   travelDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Select your travel date"),
   flightInfo: z.string().trim().max(100).optional(),
+  routeText: z.string().trim().max(120).optional(),
   totalKg: z.coerce.number().min(1, "Offer at least 1 kg").max(100, "Maximum 100 kg"),
   notes: z.string().trim().max(500).optional(),
 });
@@ -111,12 +112,13 @@ export async function createTripAction(_prev: ActionState, formData: FormData): 
     direction: formData.get("direction"),
     travelDate: formData.get("travelDate"),
     flightInfo: formData.get("flightInfo") || undefined,
+    routeText: formData.get("routeText") || undefined,
     totalKg: formData.get("totalKg"),
     notes: formData.get("notes") || undefined,
   });
   if (!parse.success) return { error: parse.error.issues[0].message };
 
-  const { direction, flightInfo, notes } = parse.data;
+  const { direction, flightInfo, notes, routeText } = parse.data;
   const travelDate = new Date(parse.data.travelDate);
   const totalKg = roundKg(parse.data.totalKg);
   if (travelDate < todayDate()) return { error: "Travel date can't be in the past." };
@@ -129,6 +131,7 @@ export async function createTripAction(_prev: ActionState, formData: FormData): 
     data: {
       travelerId: session.userId,
       direction,
+      routeText: routeText || null,
       travelDate,
       flightInfo: flightInfo ?? null,
       totalKg,
@@ -142,7 +145,7 @@ export async function createTripAction(_prev: ActionState, formData: FormData): 
     heading: "New Pick & Put Trip",
     lines: [
       { label: "Traveler", value: `${session.fullName} (${session.email})` },
-      { label: "Route", value: DIRECTION_LABELS[direction] },
+      { label: "Route", value: routeLabel({ direction, routeText }) },
       { label: "Date", value: formatTravelDate(travelDate) },
       { label: "Space", value: `${totalKg} kg` },
       { label: "Rate", value: ratePerKg > 0 ? `৳${ratePerKg.toFixed(2)}/kg` : "Not set — set it on approval" },

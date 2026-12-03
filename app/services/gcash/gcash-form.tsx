@@ -3,7 +3,7 @@
 import { useActionState, useRef, useState } from "react";
 import { createGcashTransferAction } from "@/app/actions/gcash-transfer";
 import { uploadImageFile } from "@/lib/upload-client";
-import { GCASH_PAYMENT_METHODS, formatMoney, pesosFor } from "@/lib/gcash-transfer-shared";
+import { formatMoney, pesosFor } from "@/lib/gcash-transfer-shared";
 
 const input =
   "w-full px-3.5 py-2.5 rounded-lg border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand";
@@ -11,7 +11,6 @@ const input =
 export function GcashTransferForm({ rate }: { rate: number }) {
   const [state, action, pending] = useActionState(createGcashTransferAction, null);
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<string>(GCASH_PAYMENT_METHODS[0].value);
   const [proofRef, setProofRef] = useState<string | null>(null);
   const [proofName, setProofName] = useState<string | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
@@ -55,32 +54,6 @@ export function GcashTransferForm({ rate }: { rate: number }) {
         <p className="text-sm mt-2 rounded-lg bg-brand-50 text-brand px-3 py-2 font-semibold">
           {pesos !== null ? <>You&apos;ll receive ₱{formatMoney(pesos)}</> : <>Rate: S$1 = ₱{formatMoney(rate)}</>}
         </p>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-foreground mb-1.5">How did you pay?</label>
-        <input type="hidden" name="paymentMethod" value={method} />
-        <div className="grid grid-cols-2 gap-2">
-          {GCASH_PAYMENT_METHODS.map((m) => (
-            <button
-              key={m.value}
-              type="button"
-              onClick={() => setMethod(m.value)}
-              className={`py-2.5 rounded-lg text-sm font-semibold border transition-colors ${
-                method === m.value ? "border-brand bg-brand-50 text-brand" : "border-border text-muted-foreground"
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-foreground mb-1.5">
-          {method === "PAYNOW" ? "PayNow phone number you paid from" : "Bank account you paid from"}
-        </label>
-        <input name="payerAccount" required placeholder={method === "PAYNOW" ? "+65 …" : "Account number"} className={input} />
       </div>
 
       <div>

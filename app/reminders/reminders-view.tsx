@@ -201,8 +201,12 @@ export function RemindersView({
                         plain two-column rows instead of a 4-wide grid so none
                         of these ever get squeezed narrow enough to truncate. */}
                     <div className="space-y-3">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
+                      {/* Phone browsers give date/time inputs a built-in minimum
+                          width, so side by side they spilled over each other's
+                          border. Stacked on narrow screens; min-w-0 lets the
+                          grid cells shrink. */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="min-w-0">
                           <label className="block text-xs font-medium text-foreground mb-1">
                             Remind On Date
                           </label>
@@ -211,11 +215,11 @@ export function RemindersView({
                             name="remindAt"
                             defaultValue={defaultDate}
                             required
-                            className="w-full min-w-0 text-xs px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-foreground"
+                            className="block w-full min-w-0 max-w-full h-10 appearance-none bg-white text-left text-sm px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-foreground"
                           />
                         </div>
 
-                        <div>
+                        <div className="min-w-0">
                           <label className="block text-xs font-medium text-foreground mb-1">
                             Alarm Time
                           </label>
@@ -224,13 +228,13 @@ export function RemindersView({
                             name="remindTime"
                             defaultValue={defaultTime}
                             required
-                            className="w-full min-w-0 text-xs px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-foreground"
+                            className="block w-full min-w-0 max-w-full h-10 appearance-none bg-white text-left text-sm px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand text-foreground"
                           />
                         </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-3">
-                        <div>
+                        <div className="min-w-0">
                           <label className="block text-xs font-medium text-foreground mb-1">
                             Country
                           </label>
@@ -241,7 +245,7 @@ export function RemindersView({
                           </SelectField>
                         </div>
 
-                        <div>
+                        <div className="min-w-0">
                           <label className="block text-xs font-medium text-foreground mb-1">
                             Notification Via
                           </label>

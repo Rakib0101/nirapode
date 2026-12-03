@@ -1095,6 +1095,9 @@ model PickPutTrip {
   id         String            @id @default(cuid())
   travelerId String
   direction  TripDirection
+  // The traveller's own route, typed in (e.g. "Singapore → Dhaka → Sylhet").
+  // Optional; direction still drives rates and filters.
+  routeText  String?
   travelDate DateTime          @db.Date
   flightInfo String?
   totalKg    Decimal           @db.Decimal(6, 2)
@@ -1169,6 +1172,8 @@ model Product {
   name        String
   description String?
   imageUrl    String?
+  // Up to two extra photos, shown after imageUrl in the product gallery.
+  images      String[] @default([])
   price       Decimal  @db.Decimal(12, 2)
   // null = untracked/unlimited stock. 0 = genuinely out of stock.
   stock       Int?
@@ -1232,10 +1237,10 @@ model GcashTransfer {
   // alters what an existing request promised.
   rate                 Decimal             @db.Decimal(12, 4)
   amountPhp            Decimal             @db.Decimal(14, 2)
-  // How the user paid the SGD (PayNow / bank transfer) and from which
-  // phone number or bank account, so admin can match the incoming payment.
-  paymentMethod        String
-  payerAccount         String
+  // How the user paid and from which account. No longer asked (the payment
+  // screenshot is enough); kept for older requests and older app versions.
+  paymentMethod        String?
+  payerAccount         String?
   paymentProofUrl      String
   recipientName        String
   recipientGcashNumber String

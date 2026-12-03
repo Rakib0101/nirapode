@@ -14,7 +14,7 @@ export function Footer({ contact = DEFAULT_CONTACT_SETTINGS }: { contact?: SiteC
       { href: "/air-ticket", label: "Air Ticket Booking" },
       { href: "/taxi", label: "Taxi Rental" },
       { href: "/currency", label: "Currency Converter" },
-      { href: "/apply", label: "Service Application" },
+      { href: "/apply", label: "Visa Apply" },
     ],
     Community: [
       { href: "/forum", label: "Community Forum" },

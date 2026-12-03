@@ -24,7 +24,7 @@ export default async function ApplyPage() {
               <span className="inline-block text-xs font-bold uppercase tracking-wider text-brand bg-brand-50 px-3 py-1 rounded-full mb-3">
                 Services
               </span>
-              <h1 className="text-2xl font-bold text-foreground">Apply for a Service</h1>
+              <h1 className="text-2xl font-bold text-foreground">Visa Apply</h1>
               <p className="text-sm text-muted-foreground mt-1">
                 Upload your documents and our team will process your application.
               </p>

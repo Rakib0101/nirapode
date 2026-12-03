@@ -8,7 +8,7 @@ import { getAdminAccess } from "@/lib/admin-permissions";
 const ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN", "MODERATOR"];
 
 async function getPendingCounts() {
-  const [sharePurchases, shareBuyRequests, deposits, withdrawals, taxi, airTicket, checkouts, gcash] = await Promise.all([
+  const [sharePurchases, shareBuyRequests, deposits, withdrawals, taxi, airTicket, checkouts, gcash, resellListings, resellTrades] = await Promise.all([
     prisma.sharePurchaseRequest.count({ where: { status: "PENDING" } }),
     prisma.shareBuyRequest.count({ where: { status: "PENDING" } }),
     prisma.depositRequest.count({ where: { status: "PENDING" } }),
@@ -18,8 +18,14 @@ async function getPendingCounts() {
     // Only proofs waiting for review need an admin; unpaid invoices wait on the customer.
     prisma.checkout.count({ where: { status: "PROOF_SUBMITTED" } }),
     prisma.gcashTransfer.count({ where: { status: "PENDING" } }),
+    prisma.shareListing.count({ where: { status: "PENDING" } }),
+    prisma.shareTrade.count({ where: { status: "PENDING" } }),
   ]);
-  return { purchases: sharePurchases + shareBuyRequests, deposits, withdrawals, taxi, airTicket, checkouts, gcash };
+  return {
+    purchases: sharePurchases + shareBuyRequests,
+    deposits, withdrawals, taxi, airTicket, checkouts, gcash,
+    resell: resellListings + resellTrades,
+  };
 }
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -55,6 +61,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AdminBottomNav
         pendingPurchases={pendingCounts.purchases}
         pendingDeposits={pendingCounts.deposits}
+        pendingResell={pendingCounts.resell}
         userName={userName}
         userRole={session.role}
         sections={access.sections}

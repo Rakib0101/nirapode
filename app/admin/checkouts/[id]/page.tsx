@@ -139,8 +139,15 @@ export default async function AdminCheckoutDetailPage({
           </div>
         )}
         {checkout.status === "AWAITING_PAYMENT" && (
-          <p className="text-sm text-muted-foreground">Waiting for the customer to submit payment proof.</p>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Waiting for the customer to pay. If they won&apos;t pay, delete it: the payment link stops working and the
+              requests in it can be added to a new checkout.
+            </p>
+            <DeleteCheckoutButton checkoutId={checkout.id} />
+          </div>
         )}
+        {checkout.status === "CANCELLED" && <DeleteCheckoutButton checkoutId={checkout.id} />}
         {checkout.status === "PROOF_SUBMITTED" && <ReviewActions checkoutId={checkout.id} />}
         {checkout.status === "PAID" && (
           <p className="text-sm text-green-700 font-medium">Payment confirmed. Booking(s) marked as confirmed.</p>

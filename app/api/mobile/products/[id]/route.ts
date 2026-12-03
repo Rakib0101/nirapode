@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getMobileSession } from "@/lib/mobile-session";
+import { mediaUrl } from "@/lib/storage";
 
 // Mirrors app/products/[id]/page.tsx. Session is optional — it's only used to
 // prefill the order form, matching the web page where guests can still view a
@@ -26,7 +27,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         id: product.id,
         name: product.name,
         description: product.description,
-        imageUrl: product.imageUrl,
+        // Resolved to a displayable URL; the raw "storage:" ref is useless to the app.
+        imageUrl: mediaUrl(product.imageUrl),
+        images: [product.imageUrl, ...product.images]
+          .map((img) => mediaUrl(img))
+          .filter((u): u is string => Boolean(u)),
         price: Number(product.price),
         stock: product.stock,
       },

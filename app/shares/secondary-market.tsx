@@ -19,7 +19,6 @@ type Listing = {
 
 function TradeForm({ listing }: { listing: Listing }) {
   const [state, action, pending] = useActionState(requestShareTradeAction, null);
-  const [qty, setQty] = useState(1);
 
   if (state?.success) {
     return (
@@ -35,22 +34,12 @@ function TradeForm({ listing }: { listing: Listing }) {
     <form action={action} className="space-y-3">
       <input type="hidden" name="listingId" value={listing.id} />
 
-      <div>
-        <label className="block text-xs font-medium text-foreground mb-1">Quantity (max {listing.remaining})</label>
-        <input
-          type="number"
-          name="quantity"
-          min={1}
-          max={listing.remaining}
-          value={qty}
-          onChange={(e) => setQty(Number(e.target.value))}
-          required
-          className="w-full px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
-        />
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Total: <span className="font-bold text-foreground">৳{(qty * askingPrice).toFixed(2)}</span>
-        </p>
-      </div>
+      {/* Resale shares are sold one piece at a time, so there is no quantity to pick. */}
+      <input type="hidden" name="quantity" value={1} />
+      <p className="text-sm text-foreground">
+        Buying <span className="font-bold">1 share</span> · Total{" "}
+        <span className="font-bold">৳{askingPrice.toFixed(2)}</span>
+      </p>
 
       <div className="flex items-center gap-2 bg-muted rounded-lg px-3 py-2 text-xs text-muted-foreground">
         <svg className="w-4 h-4 text-brand shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -66,9 +55,9 @@ function TradeForm({ listing }: { listing: Listing }) {
       <button
         type="submit"
         disabled={pending}
-        className="w-full bg-brand text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-brand-dark transition-colors disabled:opacity-60"
+        className="w-full bg-brand text-white py-3.5 rounded-xl text-base font-bold hover:bg-brand-dark transition-colors disabled:opacity-60 cursor-pointer"
       >
-        {pending ? "Submitting…" : "Buy Shares"}
+        {pending ? "Submitting…" : "Confirm Buy"}
       </button>
     </form>
   );
@@ -131,13 +120,15 @@ function ListingCard({ listing, session }: { listing: Listing; session: SessionP
           {session ? (
             <button
               onClick={() => setExpanded(!expanded)}
-              className="text-sm font-semibold text-brand hover:underline"
+              className={`px-8 py-3 rounded-xl text-base font-bold transition-colors cursor-pointer ${
+                expanded ? "bg-muted text-foreground hover:bg-border" : "bg-brand text-white hover:bg-brand-dark"
+              }`}
             >
-              {expanded ? "Cancel" : "Buy →"}
+              {expanded ? "Cancel" : "BUY"}
             </button>
           ) : (
-            <Link href="/login" className="text-sm font-semibold text-brand hover:underline">
-              Login to Buy →
+            <Link href="/login" className="px-6 py-3 rounded-xl text-base font-bold bg-brand text-white hover:bg-brand-dark transition-colors">
+              Login to Buy
             </Link>
           )}
         </div>

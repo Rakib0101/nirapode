@@ -74,6 +74,8 @@ export default async function AdminProductsPage() {
                     // Resolved here: ProductRow is a client component and
                     // can't read SUPABASE_URL to build the public URL itself.
                     imageUrlResolved: mediaUrl(p.imageUrl),
+                    images: p.images,
+                    imagesResolved: p.images.map((img) => mediaUrl(img)),
                     price: Number(p.price),
                     stock: p.stock,
                     isActive: p.isActive,

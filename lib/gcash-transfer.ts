@@ -6,7 +6,6 @@ import {
   GCASH_MIN_SGD,
   GCASH_PAYMENT_METHODS,
   formatMoney,
-  gcashMethodLabel,
   pesosFor,
 } from "@/lib/gcash-transfer-shared";
 
@@ -54,10 +53,9 @@ const createSchema = z.object({
     .number({ message: "Enter the SGD amount." })
     .min(GCASH_MIN_SGD, `Minimum is S$${GCASH_MIN_SGD}.`)
     .max(100000, "That amount is too large."),
-  paymentMethod: z.enum(GCASH_PAYMENT_METHODS.map((m) => m.value) as [string, ...string[]], {
-    message: "Choose how you paid.",
-  }),
-  payerAccount: z.string().trim().min(3, "Enter the phone number or bank account you paid from.").max(60),
+  // No longer asked on the form; older app versions still send them.
+  paymentMethod: z.enum(GCASH_PAYMENT_METHODS.map((m) => m.value) as [string, ...string[]]).optional().catch(undefined),
+  payerAccount: z.string().trim().max(60).optional().catch(undefined),
   paymentProofUrl: z
     .string({ message: "Upload a screenshot of your payment." })
     .min(1, "Upload a screenshot of your payment.")
@@ -90,8 +88,8 @@ export async function createGcashTransfer(
       amountSgd: d.amountSgd,
       rate,
       amountPhp,
-      paymentMethod: d.paymentMethod,
-      payerAccount: d.payerAccount,
+      paymentMethod: d.paymentMethod ?? null,
+      payerAccount: d.payerAccount || null,
       paymentProofUrl: d.paymentProofUrl,
       recipientName: d.recipientName,
       recipientGcashNumber: d.recipientGcashNumber,
@@ -104,8 +102,7 @@ export async function createGcashTransfer(
     heading: "New SGD → GCash Request",
     lines: [
       { label: "Customer", value: `${user.fullName} (${user.email})` },
-      { label: "Paid", value: `S$${formatMoney(d.amountSgd)} via ${gcashMethodLabel(d.paymentMethod)}` },
-      { label: "Paid from", value: d.payerAccount },
+      { label: "Paid", value: `S${formatMoney(d.amountSgd)} (screenshot attached in admin)` },
       { label: "Send", value: `₱${formatMoney(amountPhp)} (rate ${rate})` },
       { label: "To GCash", value: `${d.recipientGcashNumber} — ${d.recipientName}` },
     ],

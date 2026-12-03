@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { getGcashSettings } from "@/lib/gcash-transfer";
-import { formatMoney, gcashMethodLabel } from "@/lib/gcash-transfer-shared";
+import { formatMoney } from "@/lib/gcash-transfer-shared";
 import { StoredScreenshot } from "@/components/stored-screenshot";
 import { GcashTransferForm } from "./gcash-form";
 
@@ -106,8 +106,7 @@ export default async function GcashTransferPage() {
                           S${formatMoney(Number(r.amountSgd))} → ₱{formatMoney(Number(r.amountPhp))}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          To GCash {r.recipientGcashNumber} ({r.recipientName}) · paid via{" "}
-                          {gcashMethodLabel(r.paymentMethod)} ·{" "}
+                          To GCash {r.recipientGcashNumber} ({r.recipientName}) ·{" "}
                           {r.createdAt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
                         </p>
                       </div>

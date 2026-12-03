@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { mediaUrl } from "@/lib/storage";
 
 // Mirrors app/products/page.tsx. Public — browsing the catalog doesn't
 // require a login (only ordering does), same as the web page.
@@ -14,7 +15,7 @@ export async function GET() {
         id: p.id,
         name: p.name,
         description: p.description,
-        imageUrl: p.imageUrl,
+        imageUrl: mediaUrl(p.imageUrl),
         price: Number(p.price),
         stock: p.stock,
       })),

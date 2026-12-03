@@ -22,6 +22,7 @@ async function getStats() {
     pendingWithdrawals, pendingTaxi,
     pendingAirTicket, pendingBuyRequests, pendingCheckouts,
     unpaidCheckouts, pendingProductOrders, pendingGcash,
+    pendingResellListings, pendingResellTrades,
     activeProjects, totalShares,
     recentUsers,
   ] = await Promise.all([
@@ -39,6 +40,9 @@ async function getStats() {
     prisma.checkout.count({ where: { status: "AWAITING_PAYMENT" } }),
     prisma.productOrder.count({ where: { status: "PENDING" } }),
     prisma.gcashTransfer.count({ where: { status: "PENDING" } }),
+    // Resell: a member asked to list shares for sale, or to buy a listing.
+    prisma.shareListing.count({ where: { status: "PENDING" } }),
+    prisma.shareTrade.count({ where: { status: "PENDING" } }),
     prisma.project.count({ where: { status: "ACTIVE" } }),
     prisma.shareOwnership.aggregate({ _sum: { quantity: true } }),
     prisma.user.findMany({
@@ -54,6 +58,7 @@ async function getStats() {
     pendingWithdrawals, pendingTaxi,
     pendingAirTicket, pendingBuyRequests, pendingCheckouts,
     unpaidCheckouts, pendingProductOrders, pendingGcash,
+    pendingResellListings, pendingResellTrades,
     activeProjects,
     totalShares: totalShares._sum.quantity ?? 0,
     recentUsers,
@@ -80,6 +85,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const alerts = [
     { section: "shares", count: stats.pendingPurchases, href: "/admin/purchases", icon: "📋", tone: "amber", title: (n: number) => `${n} share purchase${n > 1 ? "s" : ""} waiting`, hint: "Tap to review and approve" },
     { section: "shares", count: stats.pendingBuyRequests, href: "/admin/purchases", icon: "🤝", tone: "purple", title: (n: number) => `${n} Share 4 buy request${n > 1 ? "s" : ""}`, hint: "Tap to review in Purchases" },
+    { section: "shares", count: stats.pendingResellListings, href: "/admin/shares#resell", icon: "🔁", tone: "amber", title: (n: number) => `${n} resell request${n > 1 ? "s" : ""}`, hint: "A member wants to resell shares: tap to review" },
+    { section: "shares", count: stats.pendingResellTrades, href: "/admin/shares#resell", icon: "🛒", tone: "purple", title: (n: number) => `${n} resell purchase${n > 1 ? "s" : ""}`, hint: "A member wants to buy resell shares: tap to review" },
     { section: "deposits", count: stats.pendingDeposits, href: "/admin/deposits", icon: "💳", tone: "orange", title: (n: number) => `${n} deposit${n > 1 ? "s" : ""} awaiting verification`, hint: "Tap to verify payment proof" },
     { section: "withdrawals", count: stats.pendingWithdrawals, href: "/admin/withdrawals", icon: "💸", tone: "rose", title: (n: number) => `${n} withdrawal request${n > 1 ? "s" : ""}`, hint: "Tap to process payouts" },
     { section: "gcash", count: stats.pendingGcash, href: "/admin/gcash", icon: "🇵🇭", tone: "sky", title: (n: number) => `${n} SGD → GCash request${n > 1 ? "s" : ""}`, hint: "Tap to check payment and send Pesos" },

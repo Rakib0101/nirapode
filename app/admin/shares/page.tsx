@@ -73,7 +73,8 @@ export default async function AdminSharesPage() {
         <ResetDemoSharesButton />
       </div>
 
-      {/* Pending resell listings */}
+      {/* Pending resell listings (the dashboard alert links here) */}
+      <div id="resell" className="scroll-mt-4" />
       {pendingListings.length > 0 && (
         <div className="bg-white rounded-xl border border-border overflow-hidden">
           <div className="px-6 py-4 border-b border-border bg-amber-50">

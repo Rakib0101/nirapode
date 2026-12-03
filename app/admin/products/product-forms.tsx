@@ -19,6 +19,9 @@ type Product = {
   description: string | null;
   imageUrl: string | null;
   imageUrlResolved?: string | null;
+  // Extra photos: stored refs and their displayable URLs, same order.
+  images: string[];
+  imagesResolved: (string | null)[];
   price: number;
   stock: number | null;
   isActive: boolean;
@@ -71,6 +74,15 @@ export function AddProductForm() {
         <div className="sm:col-span-2">
           <label className="block text-xs font-semibold text-foreground mb-1.5">Product Photo</label>
           <ImageUploadField name="imageUrl" label="Add Product Photo" purpose="product" />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold text-foreground mb-1.5">
+            More Photos <span className="font-normal text-muted-foreground">(optional, up to 2)</span>
+          </label>
+          <div className="flex flex-wrap gap-4">
+            <ImageUploadField name="extraImage1" label="Add Photo 2" purpose="product" />
+            <ImageUploadField name="extraImage2" label="Add Photo 3" purpose="product" />
+          </div>
         </div>
       </div>
 
@@ -173,7 +185,24 @@ export function ProductRow({ product }: { product: Product }) {
             </div>
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-foreground mb-1.5">Product Photo</label>
-              <ImageUploadField name="imageUrl" label="Change Photo" purpose="product" defaultPreview={product.imageUrlResolved ?? null} />
+              <ImageUploadField name="imageUrl" label="Change Photo" purpose="product" defaultPreview={product.imageUrlResolved ?? null} defaultValue={product.imageUrl} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-foreground mb-1.5">
+                More Photos <span className="font-normal text-muted-foreground">(optional, up to 2)</span>
+              </label>
+              <div className="flex flex-wrap gap-4">
+                {[0, 1].map((i) => (
+                  <ImageUploadField
+                    key={i}
+                    name={`extraImage${i + 1}`}
+                    label={`Add Photo ${i + 2}`}
+                    purpose="product"
+                    defaultPreview={product.imagesResolved[i] ?? null}
+                    defaultValue={product.images[i] ?? null}
+                  />
+                ))}
+              </div>
             </div>
           </div>
 

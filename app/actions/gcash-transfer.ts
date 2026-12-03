@@ -25,8 +25,6 @@ export async function createGcashTransferAction(_prev: State, formData: FormData
 
   const res = await createGcashTransfer(session, {
     amountSgd: formData.get("amountSgd") as string,
-    paymentMethod: formData.get("paymentMethod") as string,
-    payerAccount: formData.get("payerAccount") as string,
     paymentProofUrl: (formData.get("paymentProofUrl") as string) || "",
     recipientName: formData.get("recipientName") as string,
     recipientGcashNumber: formData.get("recipientGcashNumber") as string,

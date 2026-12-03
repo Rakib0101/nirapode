@@ -3,7 +3,9 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { checkAdminSection } from "@/lib/admin-permissions";
-import { notifyAdmin } from "@/lib/notifications";
+import { notifyAdmin, notifyUser } from "@/lib/notifications";
+import { sendPushToUser } from "@/lib/push";
+import { isValidImageRef } from "@/lib/storage";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -23,6 +25,14 @@ function revalidateProductPaths() {
   revalidatePath("/admin/products");
 }
 
+// The two optional extra photos. Only our own uploads (or an image URL a
+// product already had) are kept; blanks are dropped.
+function parseExtraImages(formData: FormData): string[] {
+  return ["extraImage1", "extraImage2"]
+    .map((k) => String(formData.get(k) ?? "").trim())
+    .filter((v) => v && (isValidImageRef(v) || v.startsWith("https://")));
+}
+
 function parsePrice(raw: FormDataEntryValue | null): number | null {
   const n = parseFloat(String(raw ?? "").trim());
   if (isNaN(n) || n < 0) return null;
@@ -37,6 +47,7 @@ export async function addProductAction(_prev: State, formData: FormData): Promis
   const name = (formData.get("name") as string)?.trim();
   const description = (formData.get("description") as string)?.trim() || null;
   const imageUrl = (formData.get("imageUrl") as string)?.trim() || null;
+  const images = parseExtraImages(formData);
   const price = parsePrice(formData.get("price"));
   const rawStock = (formData.get("stock") as string)?.trim();
 
@@ -53,7 +64,7 @@ export async function addProductAction(_prev: State, formData: FormData): Promis
 
   const count = await prisma.product.count();
   await prisma.product.create({
-    data: { name, description, imageUrl, price, stock, sortOrder: count },
+    data: { name, description, imageUrl, images, price, stock, sortOrder: count },
   });
 
   revalidateProductPaths();
@@ -69,6 +80,7 @@ export async function updateProductAction(_prev: State, formData: FormData): Pro
   const name = (formData.get("name") as string)?.trim();
   const description = (formData.get("description") as string)?.trim() || null;
   const imageUrl = (formData.get("imageUrl") as string)?.trim() || null;
+  const images = parseExtraImages(formData);
   const price = parsePrice(formData.get("price"));
   const rawStock = (formData.get("stock") as string)?.trim();
 
@@ -82,7 +94,7 @@ export async function updateProductAction(_prev: State, formData: FormData): Pro
     stock = s;
   }
 
-  await prisma.product.update({ where: { id }, data: { name, description, imageUrl, price, stock } });
+  await prisma.product.update({ where: { id }, data: { name, description, imageUrl, images, price, stock } });
 
   revalidateProductPaths();
   return { success: true };
@@ -178,9 +190,59 @@ export async function updateProductOrderStatusAction(
   adminNote?: string
 ): Promise<void> {
   await authAdmin();
-  await prisma.productOrder.update({
+  const before = await prisma.productOrder.findUnique({
+    where: { id: orderId },
+    select: { status: true },
+  });
+  if (!before) return;
+  const order = await prisma.productOrder.update({
     where: { id: orderId },
     data: { status, ...(adminNote !== undefined ? { adminNote: adminNote.trim() || null } : {}) },
+    include: { product: { select: { name: true } }, user: { select: { email: true } } },
   });
   revalidatePath("/admin/products");
+
+  // Tell the customer whenever the status actually changes: in-app (bell),
+  // a phone popup, and email. None of these may block the admin's action.
+  if (before.status !== status && status !== "PENDING") {
+    const text = ORDER_STATUS_TEXT[status];
+    const message = `${order.product.name} (x${order.quantity}): ${text.message}${order.adminNote ? ` Note: ${order.adminNote}` : ""}`;
+    try {
+      await prisma.notification.create({
+        data: { userId: order.userId, title: text.title, message, type: "PURCHASE" },
+      });
+    } catch (err) {
+      console.error("[products] notification failed:", err);
+    }
+    try {
+      await sendPushToUser(order.userId, {
+        title: text.title,
+        body: message,
+        data: { kind: "product-order", url: "/more/products" },
+        url: "/products",
+        tag: `product-order-${order.id}`,
+      });
+    } catch (err) {
+      console.error("[products] push failed:", err);
+    }
+    if (order.user.email) {
+      await notifyUser({
+        to: order.user.email,
+        subject: `${text.title}: ${order.product.name}`,
+        heading: text.title,
+        message: `${text.message}${order.adminNote ? ` Note from our team: ${order.adminNote}` : ""}`,
+        lines: [
+          { label: "Product", value: order.product.name },
+          { label: "Quantity", value: String(order.quantity) },
+          { label: "Total", value: `৳${Number(order.totalAmount).toFixed(2)}` },
+        ],
+      });
+    }
+  }
 }
+
+const ORDER_STATUS_TEXT: Record<"IN_PROGRESS" | "COMPLETED" | "REJECTED", { title: string; message: string }> = {
+  IN_PROGRESS: { title: "Order in progress", message: "Your order is being processed." },
+  COMPLETED: { title: "Order completed", message: "Your order is complete. Thank you for shopping with Nirapode!" },
+  REJECTED: { title: "Order rejected", message: "Sorry, your order could not be completed." },
+};

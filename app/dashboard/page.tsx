@@ -110,7 +110,7 @@ export default async function DashboardPage() {
     { href: "/checkout", label: "My Checkouts", desc: "View and pay booking invoices", icon: "💳" },
     { href: "/currency", label: "Currency Converter", desc: "SGD ↔ BDT live rates & calculator", icon: "💱" },
     { href: "/pick-put/my", label: "My Pick & Put", desc: "Your trips & items you're sending", icon: "🔍" },
-    { href: "/apply", label: "Apply for Service", desc: "Upload documents & apply for services", icon: "📋" },
+    { href: "/apply", label: "Visa Apply", desc: "Upload documents & apply for services", icon: "📋" },
     { href: "/islamic-center", label: "Islamic Center", desc: "Quran, Duas, articles & PDFs", icon: "🕌" },
     { href: "/blog", label: "Community Blog", desc: "News, tips & community stories", icon: "📝" },
   ];

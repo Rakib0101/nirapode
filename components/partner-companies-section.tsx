@@ -10,29 +10,33 @@ export async function PartnerCompaniesSection() {
         <p className="text-center text-xs font-bold uppercase tracking-wider text-muted-foreground mb-8">
           Companies We Work With
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-6">
-          {companies.map((c) =>
-            c.websiteUrl ? (
+        {/* Bigger logos, each with the company name underneath. */}
+        <div className="flex flex-wrap items-start justify-center gap-x-8 gap-y-8 sm:gap-x-12">
+          {companies.map((c) => {
+            const card = (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- partner logo URL, any host */}
+                <img src={c.logoUrl} alt={c.name} className="h-20 sm:h-24 w-auto max-w-[160px] object-contain" />
+                <span className="text-xs sm:text-sm font-semibold text-foreground text-center leading-tight">{c.name}</span>
+              </>
+            );
+            const cls = "flex flex-col items-center gap-2 w-32 sm:w-40";
+            return c.websiteUrl ? (
               <a
                 key={c.id}
                 href={c.websiteUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                title={c.name}
-                className="opacity-90 hover:opacity-100 transition-opacity"
+                className={`${cls} opacity-90 hover:opacity-100 transition-opacity`}
               >
-                <img src={c.logoUrl} alt={c.name} className="h-10 sm:h-12 w-auto object-contain" />
+                {card}
               </a>
             ) : (
-              <img
-                key={c.id}
-                src={c.logoUrl}
-                alt={c.name}
-                title={c.name}
-                className="h-10 sm:h-12 w-auto object-contain opacity-90"
-              />
-            )
-          )}
+              <div key={c.id} className={cls}>
+                {card}
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>

@@ -31,6 +31,7 @@ export async function GET(req: Request) {
       trips: trips.map((trip) => ({
         id: trip.id,
         direction: trip.direction,
+        routeText: trip.routeText,
         travelDate: trip.travelDate.toISOString(),
         totalKg: Number(trip.totalKg),
         bookedKg: roundKg(Number(trip.bookedKg)),
@@ -57,6 +58,7 @@ export async function GET(req: Request) {
         traveler: b.trip.traveler.fullName,
         travelerPhone: b.trip.traveler.phone,
         direction: b.trip.direction,
+        routeText: b.trip.routeText,
         travelDate: b.trip.travelDate.toISOString(),
         flightInfo: b.trip.flightInfo,
         itemDescription: b.itemDescription,

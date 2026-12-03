@@ -11,6 +11,9 @@ type Props = {
   // Existing image to show when editing a record. Optional, so every current
   // caller keeps the previous blank-start behaviour.
   defaultPreview?: string | null;
+  // What the form submits until a new photo is picked, when it differs from
+  // the preview (a stored "storage:" ref vs. its displayable URL).
+  defaultValue?: string | null;
 };
 
 export function ImageUploadField({
@@ -18,11 +21,12 @@ export function ImageUploadField({
   label = "Add Photo",
   purpose = "forum",
   defaultPreview = null,
+  defaultValue,
 }: Props) {
   // `value` is what the form submits — a storage ref, or whatever the record
   // already held. `preview` is only ever for the eye: a local object URL for a
   // freshly picked file, since a storage ref isn't something <img> can render.
-  const [value, setValue] = useState<string>(defaultPreview ?? "");
+  const [value, setValue] = useState<string>(defaultValue ?? defaultPreview ?? "");
   const [preview, setPreview] = useState<string | null>(defaultPreview);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");

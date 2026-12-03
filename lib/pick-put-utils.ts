@@ -7,6 +7,11 @@ export const DIRECTION_LABELS: Record<TripDirection, string> = {
   BD_TO_SG: "Bangladesh → Singapore",
 };
 
+// The typed-in route when the traveller gave one, otherwise the direction.
+export function routeLabel(trip: { direction: TripDirection; routeText?: string | null }): string {
+  return trip.routeText?.trim() || DIRECTION_LABELS[trip.direction];
+}
+
 export const TRIP_STATUS_STYLES: Record<string, string> = {
   PENDING: "bg-amber-100 text-amber-700",
   OPEN: "bg-green-100 text-green-700",

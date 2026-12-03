@@ -82,7 +82,7 @@ export function DeleteCheckoutButton({ checkoutId }: { checkoutId: string }) {
   const [isPending, startTransition] = useTransition();
 
   function handleDelete() {
-    if (!confirm("Delete this draft checkout? This cannot be undone.")) return;
+    if (!confirm("Delete this checkout? Its payment link will stop working. This cannot be undone.")) return;
     startTransition(async () => {
       const res = await deleteCheckoutAction(checkoutId);
       if (res.error) setError(res.error);

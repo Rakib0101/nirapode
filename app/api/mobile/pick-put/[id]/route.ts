@@ -24,6 +24,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       trip: {
         id: trip.id,
         direction: trip.direction,
+        routeText: trip.routeText,
         traveler: trip.traveler.fullName,
         travelDate: trip.travelDate.toISOString(),
         flightInfo: trip.flightInfo,
