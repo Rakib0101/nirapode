@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { hasAdminSection } from "@/lib/admin-permissions";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
@@ -14,7 +14,7 @@ export async function resolveLostFoundPostAction(id: string): Promise<void> {
   const post = await prisma.lostFoundPost.findUnique({ where: { id }, select: { userId: true } });
   if (!post) return;
 
-  const isAdmin = await hasAdminSection("pickPut");
+  const isAdmin = await hasAdminPermission("pickPut", "edit");
   const isOwner = post.userId === session.userId;
   if (!isAdmin && !isOwner) return;
 
@@ -31,7 +31,7 @@ export async function removeLostFoundPostAction(id: string): Promise<void> {
   const post = await prisma.lostFoundPost.findUnique({ where: { id }, select: { userId: true } });
   if (!post) return;
 
-  const isAdmin = await hasAdminSection("pickPut");
+  const isAdmin = await hasAdminPermission("pickPut", "delete");
   const isOwner = post.userId === session.userId;
   if (!isAdmin && !isOwner) return;
 
@@ -52,7 +52,7 @@ export async function deleteLostFoundPostAction(id: string): Promise<void> {
   const post = await prisma.lostFoundPost.findUnique({ where: { id }, select: { userId: true } });
   if (!post) return;
 
-  const isAdmin = await hasAdminSection("pickPut");
+  const isAdmin = await hasAdminPermission("pickPut", "delete");
   const isOwner = post.userId === session.userId;
   if (!isAdmin && !isOwner) return;
 
@@ -121,7 +121,7 @@ export async function updateLostFoundPostAction(
   const session = await getSession();
   if (!session) return { error: "Unauthorized." };
 
-  const isAdmin = await hasAdminSection("pickPut");
+  const isAdmin = await hasAdminPermission("pickPut", "edit");
   if (!isAdmin) return { error: "You don't have permission to edit this post." };
 
   const parse = updatePostSchema.safeParse({

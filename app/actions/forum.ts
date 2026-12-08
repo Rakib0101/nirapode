@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isValidImageRef } from "@/lib/storage";
-import { hasAdminSection } from "@/lib/admin-permissions";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 
 async function requireUser() {
   const session = await getSession();
@@ -115,7 +115,7 @@ export async function deleteTopicAction(topicId: string): Promise<{ error?: stri
   const session = await requireUser();
   const topic = await prisma.forumTopic.findUnique({ where: { id: topicId }, select: { userId: true } });
   if (!topic) return { error: "Post not found." };
-  if (topic.userId !== session.userId && !(await hasAdminSection("pickPut"))) {
+  if (topic.userId !== session.userId && !(await hasAdminPermission("pickPut", "delete"))) {
     return { error: "You can only delete your own posts." };
   }
   // Replies go with it (onDelete: Cascade on ForumReply.topic).
@@ -128,7 +128,7 @@ export async function deleteReplyAction(replyId: string): Promise<{ error?: stri
   const session = await requireUser();
   const reply = await prisma.forumReply.findUnique({ where: { id: replyId }, select: { userId: true, topicId: true } });
   if (!reply) return { error: "Reply not found." };
-  if (reply.userId !== session.userId && !(await hasAdminSection("pickPut"))) {
+  if (reply.userId !== session.userId && !(await hasAdminPermission("pickPut", "delete"))) {
     return { error: "You can only delete your own replies." };
   }
   await prisma.forumReply.delete({ where: { id: replyId } });

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import Link from "next/link";
-import { ADMIN_SECTIONS, sectionForPath, type AdminSection } from "@/lib/admin-sections";
+import { ADMIN_SECTIONS, ADMIN_ACTION_LABELS, sectionForPath, type AdminSection, type AdminAction } from "@/lib/admin-sections";
 import { getAdminAccess } from "@/lib/admin-permissions";
 
 const ALERT_TONES: Record<string, string> = {
@@ -72,9 +72,16 @@ const ROLE_BADGE: Record<string, string> = {
   USER: "bg-gray-100 text-gray-600",
 };
 
-export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
-  const { denied } = await searchParams;
+export default async function AdminDashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ denied?: string; action?: string }>;
+}) {
+  const { denied, action } = await searchParams;
   const deniedLabel = ADMIN_SECTIONS.find((s) => s.key === denied)?.label;
+  // Set when a whole section is off-limits vs. only one action within it —
+  // "you can look at Deposits, you just can't approve them".
+  const deniedAction = action ? ADMIN_ACTION_LABELS[action as AdminAction] : undefined;
   const [session, stats, access] = await Promise.all([getSession(), getStats(), getAdminAccess()]);
   const firstName = (session?.fullName ?? session?.email ?? "Admin").split(" ")[0];
   const canSee = (section: AdminSection) => !!access?.sections.includes(section);
@@ -189,7 +196,16 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
 
       {deniedLabel && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          You don&apos;t have access to <strong>{deniedLabel}</strong>. Ask a Super Admin to give you access.
+          {deniedAction ? (
+            <>
+              You can&apos;t <strong>{deniedAction.toLowerCase()}</strong> in <strong>{deniedLabel}</strong>. Ask a Super
+              Admin to give you that permission.
+            </>
+          ) : (
+            <>
+              You don&apos;t have access to <strong>{deniedLabel}</strong>. Ask a Super Admin to give you access.
+            </>
+          )}
         </div>
       )}
 

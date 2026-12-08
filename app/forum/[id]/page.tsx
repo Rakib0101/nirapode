@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ReplyForm } from "./reply-form";
 import { mediaUrl } from "@/lib/storage";
-import { hasAdminSection } from "@/lib/admin-permissions";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { ForumDeleteButton } from "./delete-button";
 
 export default async function TopicDetailPage({
@@ -33,7 +33,7 @@ export default async function TopicDetailPage({
   }
 
   // Authors can delete their own posts/replies; community moderators anyone's.
-  const isModerator = session ? await hasAdminSection("pickPut") : false;
+  const isModerator = session ? await hasAdminPermission("pickPut", "delete") : false;
   const canDelete = (authorId: string) => !!session && (isModerator || session.userId === authorId);
 
   return (

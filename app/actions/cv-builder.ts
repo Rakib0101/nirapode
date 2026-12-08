@@ -3,7 +3,7 @@
 import { getSession } from "@/lib/session";
 import { revalidatePath } from "next/cache";
 import { chargeCvDownload, saveCv, saveCvFee } from "@/lib/cv";
-import { checkAdminSection } from "@/lib/admin-permissions";
+import { checkAdminPermission } from "@/lib/admin-permissions";
 
 // Saving or editing the CV is free.
 export async function saveCvAction(data: unknown): Promise<{ error?: string; success?: boolean }> {
@@ -40,7 +40,7 @@ export async function saveCvFeeAction(
   _prev: { error?: string; success?: boolean } | null,
   formData: FormData,
 ): Promise<{ error?: string; success?: boolean }> {
-  if (!(await checkAdminSection("settings"))) return { error: "Unauthorized." };
+  if (!(await checkAdminPermission("settings", "edit"))) return { error: "Unauthorized." };
   const fee = Number(String(formData.get("fee") ?? "").trim());
   if (!Number.isFinite(fee) || fee < 0 || fee > 100000) return { error: "Enter a fee of 0 or more." };
   await saveCvFee(Math.round(fee * 100) / 100);
