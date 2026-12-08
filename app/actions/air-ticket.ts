@@ -3,7 +3,8 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { getSession } from "@/lib/session";
-import { requireAdminSection } from "@/lib/admin-permissions";
+import { requireAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -13,8 +14,8 @@ import { notifyAdmin, notifyUser } from "@/lib/notifications";
 type ActionState = { error?: string; success?: boolean; message?: string } | null;
 type BookingStatus = "PENDING" | "ASSIGNED" | "CONFIRMED" | "CANCELLED" | "COMPLETED";
 
-async function requireAdmin() {
-  const session = await requireAdminSection("airTicket");
+async function requireAdmin(action: AdminAction) {
+  const session = await requireAdminPermission("airTicket", action);
   return session;
 }
 
@@ -96,7 +97,7 @@ export async function requestAirTicketAction(
 // ─── Admin: staff list for "assign to manager" ────────────────────────────────
 
 export async function getAirTicketStaff() {
-  await requireAdmin();
+  await requireAdmin("view");
   return prisma.user.findMany({
     where: { role: { in: ["SUPER_ADMIN", "ADMIN", "MODERATOR"] } },
     select: { id: true, fullName: true, role: true },
@@ -110,7 +111,7 @@ export async function assignAirTicketRequestAction(
   requestId: string,
   data: { assignedManagerId: string; price: number; adminNote?: string }
 ): Promise<{ error?: string }> {
-  const session = await requireAdmin();
+  const session = await requireAdmin("edit");
 
   const request = await prisma.airTicketRequest.findUnique({ where: { id: requestId } });
   if (!request) return { error: "Request not found." };
@@ -152,7 +153,7 @@ export async function updateAirTicketStatusAction(
   ticketUrl?: string,
   farePrice?: number
 ): Promise<{ error?: string; success?: boolean }> {
-  await requireAdmin();
+  await requireAdmin("edit");
 
   const existing = await prisma.airTicketRequest.findUnique({
     where: { id },

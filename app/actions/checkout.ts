@@ -2,7 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { requireAdminSection } from "@/lib/admin-permissions";
+import { requireAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { randomBytes } from "crypto";
@@ -13,15 +14,15 @@ import { isValidImageRef } from "@/lib/storage";
 
 type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
-async function requireAdmin() {
-  const session = await requireAdminSection("checkouts");
+async function requireAdmin(action: AdminAction) {
+  const session = await requireAdminPermission("checkouts", action);
   return session;
 }
 
 // ─── Admin: find a customer to bill ────────────────────────────────────────────
 
 export async function searchUsers(query: string) {
-  await requireAdmin();
+  await requireAdmin("view");
   if (!query || query.trim().length < 2) return [];
   return prisma.user.findMany({
     where: {
@@ -39,7 +40,7 @@ export async function searchUsers(query: string) {
 // ─── Admin: requests belonging to a customer that can be added to a checkout ──
 
 export async function getCheckoutableRequests(userId: string) {
-  await requireAdmin();
+  await requireAdmin("view");
 
   const [taxiRequests, airTicketRequests, serviceRequests] = await Promise.all([
     prisma.taxiRequest.findMany({
@@ -91,7 +92,7 @@ export async function createCheckoutAction(
   items: CheckoutItemInput[],
   discountAmount: number
 ): Promise<{ error?: string; checkoutId?: string }> {
-  const session = await requireAdmin();
+  const session = await requireAdmin("create");
 
   if (items.length === 0) return { error: "Add at least one item to the checkout." };
 
@@ -211,7 +212,7 @@ export async function createCheckoutAction(
 // ─── Admin: generate the public payment link ──────────────────────────────────
 
 export async function generatePaymentLinkAction(checkoutId: string): Promise<{ error?: string; token?: string }> {
-  await requireAdmin();
+  await requireAdmin("create");
 
   const checkout = await prisma.checkout.findUnique({ where: { id: checkoutId } });
   if (!checkout) return { error: "Checkout not found." };
@@ -251,7 +252,7 @@ export async function generatePaymentLinkAction(checkoutId: string): Promise<{ e
 const DELETABLE_CHECKOUT_STATUSES = ["DRAFT", "AWAITING_PAYMENT", "CANCELLED"] as const;
 
 export async function deleteCheckoutAction(checkoutId: string): Promise<{ error?: string }> {
-  await requireAdmin();
+  await requireAdmin("delete");
 
   const checkout = await prisma.checkout.findUnique({ where: { id: checkoutId }, select: { status: true } });
   if (!checkout) return { error: "Checkout not found." };
@@ -408,7 +409,7 @@ async function settleCheckoutPaid(tx: TxClient, checkoutId: string, processedByI
 // ─── Admin: approve / reject submitted proof ───────────────────────────────────
 
 export async function approveCheckoutAction(id: string) {
-  const session = await requireAdmin();
+  const session = await requireAdmin("approve");
 
   const checkout = await prisma.$transaction((tx) => settleCheckoutPaid(tx, id, session.userId));
 
@@ -492,7 +493,7 @@ export async function payCheckoutWithWalletAction(token: string): Promise<Wallet
 }
 
 export async function rejectCheckoutAction(id: string, note: string) {
-  await requireAdmin();
+  await requireAdmin("approve");
 
   const checkout = await prisma.checkout.update({
     where: { id },

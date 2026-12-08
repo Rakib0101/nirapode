@@ -3,7 +3,8 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { getSession } from "@/lib/session";
-import { requireAdminSection } from "@/lib/admin-permissions";
+import { requireAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -13,8 +14,8 @@ import { notifyAdmin, notifyUser } from "@/lib/notifications";
 type ActionState = { error?: string; success?: boolean; message?: string } | null;
 type TaxiStatus = "PENDING" | "ASSIGNED" | "CONFIRMED" | "CANCELLED" | "COMPLETED";
 
-async function requireAdmin() {
-  const session = await requireAdminSection("taxi");
+async function requireAdmin(action: AdminAction) {
+  const session = await requireAdminPermission("taxi", action);
   return session;
 }
 
@@ -93,7 +94,7 @@ export async function requestTaxiAction(
 // ─── Admin: staff list for "assign to manager" ────────────────────────────────
 
 export async function getTaxiStaff() {
-  await requireAdmin();
+  await requireAdmin("view");
   return prisma.user.findMany({
     where: { role: { in: ["SUPER_ADMIN", "ADMIN", "MODERATOR"] } },
     select: { id: true, fullName: true, role: true },
@@ -112,7 +113,7 @@ export async function assignTaxiRequestAction(
     adminNote?: string;
   }
 ): Promise<{ error?: string }> {
-  const session = await requireAdmin();
+  const session = await requireAdmin("edit");
 
   const hasVendor = !!data.assignedVendorId;
   const hasManager = !!data.assignedManagerId;
@@ -162,7 +163,7 @@ export async function updateTaxiStatusAction(
   adminNote?: string,
   farePrice?: number
 ): Promise<{ error?: string; success?: boolean }> {
-  await requireAdmin();
+  await requireAdmin("edit");
 
   const existing = await prisma.taxiRequest.findUnique({
     where: { id },
@@ -253,7 +254,7 @@ export async function createTaxiVendorAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAdmin();
+  await requireAdmin("create");
 
   const parse = vendorSchema.safeParse({
     name: formData.get("name"),
@@ -274,7 +275,7 @@ export async function createTaxiVendorAction(
 }
 
 export async function toggleTaxiVendorActiveAction(id: string, isActive: boolean) {
-  await requireAdmin();
+  await requireAdmin("edit");
   await prisma.taxiVendor.update({ where: { id }, data: { isActive } });
   revalidatePath("/admin/taxi/vendors");
   revalidatePath("/admin/taxi");
@@ -284,7 +285,7 @@ export async function updateTaxiVendorAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAdmin();
+  await requireAdmin("edit");
 
   const vendorId = formData.get("vendorId") as string;
   if (!vendorId) return { error: "Missing vendor ID." };
@@ -309,7 +310,7 @@ export async function updateTaxiVendorAction(
 }
 
 export async function deleteTaxiVendorAction(id: string): Promise<ActionState> {
-  await requireAdmin();
+  await requireAdmin("delete");
 
   const assignedCount = await prisma.taxiRequest.count({ where: { assignedVendorId: id } });
   if (assignedCount > 0) {

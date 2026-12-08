@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { requireAdminSection } from "@/lib/admin-permissions";
+import { requireAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { createGcashTransfer, saveGcashSettings } from "@/lib/gcash-transfer";
 import { formatMoney } from "@/lib/gcash-transfer-shared";
 import { isValidImageRef } from "@/lib/storage";
@@ -42,7 +43,7 @@ export async function createGcashTransferAction(_prev: State, formData: FormData
 // ── Admin: complete (with proof of the GCash send) or reject (with reason) ──
 
 export async function processGcashTransferAction(_prev: State, formData: FormData): Promise<State> {
-  const session = await requireAdminSection("gcash");
+  const session = await requireAdminPermission("gcash", "approve");
 
   const id = formData.get("id") as string;
   const decision = formData.get("decision") as string;
@@ -112,7 +113,7 @@ export async function processGcashTransferAction(_prev: State, formData: FormDat
 // ── Admin: rate, receiving accounts, instructions ───────────────────────────
 
 export async function saveGcashSettingsAction(_prev: State, formData: FormData): Promise<State> {
-  await requireAdminSection("gcash");
+  await requireAdminPermission("gcash", "edit");
   const rate = parseFloat((formData.get("rate") as string) ?? "");
   if (!Number.isFinite(rate) || rate <= 0 || rate > 10000) return { error: "Enter a valid rate, e.g. 49.50." };
   const receiveAccounts = ((formData.get("receiveAccounts") as string) ?? "").trim();

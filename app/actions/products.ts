@@ -2,7 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { checkAdminSection } from "@/lib/admin-permissions";
+import { checkAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { notifyAdmin, notifyUser } from "@/lib/notifications";
 import { sendPushToUser } from "@/lib/push";
 import { isValidImageRef } from "@/lib/storage";
@@ -11,8 +12,8 @@ import { redirect } from "next/navigation";
 
 type State = { error?: string; success?: boolean; message?: string } | null;
 
-async function authAdmin() {
-  const session = await checkAdminSection("products");
+async function authAdmin(action: AdminAction) {
+  const session = await checkAdminPermission("products", action);
   if (!session) {
     throw new Error("Unauthorized");
   }
@@ -42,7 +43,7 @@ function parsePrice(raw: FormDataEntryValue | null): number | null {
 // ── Admin: product catalog CRUD ──────────────────────────────────────────────
 
 export async function addProductAction(_prev: State, formData: FormData): Promise<State> {
-  try { await authAdmin(); } catch { return { error: "Unauthorized." }; }
+  try { await authAdmin("create"); } catch { return { error: "Unauthorized." }; }
 
   const name = (formData.get("name") as string)?.trim();
   const description = (formData.get("description") as string)?.trim() || null;
@@ -72,7 +73,7 @@ export async function addProductAction(_prev: State, formData: FormData): Promis
 }
 
 export async function updateProductAction(_prev: State, formData: FormData): Promise<State> {
-  try { await authAdmin(); } catch { return { error: "Unauthorized." }; }
+  try { await authAdmin("edit"); } catch { return { error: "Unauthorized." }; }
 
   const id = formData.get("id") as string;
   if (!id) return { error: "Missing product id." };
@@ -101,7 +102,7 @@ export async function updateProductAction(_prev: State, formData: FormData): Pro
 }
 
 export async function toggleProductActiveAction(id: string): Promise<void> {
-  await authAdmin();
+  await authAdmin("edit");
   const product = await prisma.product.findUnique({ where: { id }, select: { isActive: true } });
   if (!product) return;
   await prisma.product.update({ where: { id }, data: { isActive: !product.isActive } });
@@ -109,7 +110,7 @@ export async function toggleProductActiveAction(id: string): Promise<void> {
 }
 
 export async function deleteProductAction(id: string): Promise<void> {
-  await authAdmin();
+  await authAdmin("delete");
   // Orders keep a historical reference to the product, so deleting one that
   // has already been ordered would break that trail — deactivate instead.
   const orderCount = await prisma.productOrder.count({ where: { productId: id } });
@@ -233,7 +234,7 @@ export async function updateProductOrderStatusAction(
   status: OrderStatus,
   adminNote?: string
 ): Promise<{ error?: string; message?: string }> {
-  try { await authAdmin(); } catch { return { error: "Unauthorized." }; }
+  try { await authAdmin("edit"); } catch { return { error: "Unauthorized." }; }
 
   const order = await prisma.productOrder.findUnique({
     where: { id: orderId },

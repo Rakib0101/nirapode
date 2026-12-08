@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { requireAdminSection } from "@/lib/admin-permissions";
+import { requireAdminPermission } from "@/lib/admin-permissions";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getReferredByAgentId } from "@/lib/commission";
@@ -72,7 +72,7 @@ export async function updateServiceRequestStatusAction(
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "REJECTED",
   adminNote?: string
 ) {
-  await requireAdminSection("apply");
+  await requireAdminPermission("apply", "edit");
 
   const request = await prisma.serviceRequest.update({
     where: { id },

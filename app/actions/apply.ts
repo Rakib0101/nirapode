@@ -2,14 +2,15 @@
 
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { checkAdminSection } from "@/lib/admin-permissions";
+import { checkAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { notifyAdmin, notifyUser } from "@/lib/notifications";
 
 
-async function requireAdmin() {
-  const session = await checkAdminSection("apply");
+async function requireAdmin(action: AdminAction) {
+  const session = await checkAdminPermission("apply", action);
   if (!session) throw new Error("Unauthorized");
   return session;
 }
@@ -32,7 +33,7 @@ const serviceSchema = z.object({
 });
 
 export async function createServiceAction(_prev: State, formData: FormData): Promise<State> {
-  await requireAdmin();
+  await requireAdmin("create");
   const parse = serviceSchema.safeParse({
     name: formData.get("name"),
     description: formData.get("description") || undefined,
@@ -47,7 +48,7 @@ export async function createServiceAction(_prev: State, formData: FormData): Pro
 }
 
 export async function updateServiceAction(_prev: State, formData: FormData): Promise<State> {
-  await requireAdmin();
+  await requireAdmin("edit");
   const id = formData.get("id") as string;
   if (!id) return { error: "Missing service ID" };
   const parse = serviceSchema.safeParse({
@@ -64,7 +65,7 @@ export async function updateServiceAction(_prev: State, formData: FormData): Pro
 }
 
 export async function toggleServiceAction(id: string): Promise<void> {
-  await requireAdmin();
+  await requireAdmin("edit");
   const s = await prisma.applyService.findUnique({ where: { id }, select: { isActive: true } });
   if (!s) return;
   await prisma.applyService.update({ where: { id }, data: { isActive: !s.isActive } });
@@ -73,7 +74,7 @@ export async function toggleServiceAction(id: string): Promise<void> {
 }
 
 export async function deleteServiceAction(id: string): Promise<State> {
-  await requireAdmin();
+  await requireAdmin("delete");
 
   const [applicationCount, requestCount] = await Promise.all([
     prisma.applyApplication.count({ where: { serviceId: id } }),
@@ -100,7 +101,7 @@ export async function updateApplicationStatusAction(
   status: string,
   adminNote?: string
 ): Promise<void> {
-  const session = await requireAdmin();
+  const session = await requireAdmin("edit");
 
   await prisma.applyApplication.update({
     where: { id },

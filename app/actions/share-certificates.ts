@@ -1,13 +1,14 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireAdminSection } from "@/lib/admin-permissions";
+import { requireAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { revalidatePath } from "next/cache";
 
 type ActionState = { error?: string; success?: boolean; created?: number } | null;
 
-async function requireAdmin() {
-  const session = await requireAdminSection("shares");
+async function requireAdmin(action: AdminAction) {
+  const session = await requireAdminPermission("shares", action);
   return session;
 }
 
@@ -19,7 +20,7 @@ export async function createShareNumbersAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAdmin();
+  await requireAdmin("create");
 
   const projectId = formData.get("projectId") as string;
   const numbersRaw = formData.get("numbers") as string;
@@ -72,7 +73,7 @@ export async function updateShareCertificatePriceAction(
   projectId: string,
   priceSgd: number | null
 ) {
-  await requireAdmin();
+  await requireAdmin("edit");
 
   const cert = await prisma.shareCertificate.findUnique({
     where: { id: certificateId },
@@ -94,7 +95,7 @@ export async function updateShareCertificatePriceAction(
 
 // Admin deletes one unassigned share number
 export async function deleteShareNumberAction(certificateId: string, projectId: string) {
-  await requireAdmin();
+  await requireAdmin("delete");
 
   const cert = await prisma.shareCertificate.findUnique({
     where: { id: certificateId },
@@ -111,7 +112,7 @@ export async function deleteShareNumberAction(certificateId: string, projectId: 
 
 // Admin deletes ALL unassigned share numbers for a project
 export async function deleteAllUnassignedAction(projectId: string) {
-  await requireAdmin();
+  await requireAdmin("delete");
 
   await prisma.shareCertificate.deleteMany({
     where: { projectId, ownerId: null },

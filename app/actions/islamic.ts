@@ -1,13 +1,14 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { checkAdminSection } from "@/lib/admin-permissions";
+import { checkAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 
-async function requireAdmin() {
-  const session = await checkAdminSection("islamic");
+async function requireAdmin(action: AdminAction) {
+  const session = await checkAdminPermission("islamic", action);
   if (!session) throw new Error("Unauthorized");
   return session;
 }
@@ -26,7 +27,7 @@ const duaSchema = z.object({
 });
 
 export async function createDuaAction(_prev: State, formData: FormData): Promise<State> {
-  await requireAdmin();
+  await requireAdmin("create");
 
   const parse = duaSchema.safeParse({
     title: formData.get("title"),
@@ -45,7 +46,7 @@ export async function createDuaAction(_prev: State, formData: FormData): Promise
 }
 
 export async function updateDuaAction(_prev: State, formData: FormData): Promise<State> {
-  await requireAdmin();
+  await requireAdmin("edit");
 
   const duaId = formData.get("duaId") as string;
   if (!duaId) return { error: "Missing dua id." };
@@ -67,7 +68,7 @@ export async function updateDuaAction(_prev: State, formData: FormData): Promise
 }
 
 export async function deleteDuaAction(id: string): Promise<void> {
-  await requireAdmin();
+  await requireAdmin("delete");
   await prisma.dua.delete({ where: { id } });
   revalidatePath("/islamic-center/duas");
   revalidatePath("/admin/islamic");
@@ -83,7 +84,7 @@ const articleSchema = z.object({
 });
 
 export async function createArticleAction(_prev: State, formData: FormData): Promise<State> {
-  const session = await requireAdmin();
+  const session = await requireAdmin("create");
 
   const parse = articleSchema.safeParse({
     title: formData.get("title"),
@@ -102,7 +103,7 @@ export async function createArticleAction(_prev: State, formData: FormData): Pro
 }
 
 export async function updateArticleAction(_prev: State, formData: FormData): Promise<State> {
-  await requireAdmin();
+  await requireAdmin("edit");
 
   const articleId = formData.get("articleId") as string;
   if (!articleId) return { error: "Missing article id." };
@@ -125,14 +126,14 @@ export async function updateArticleAction(_prev: State, formData: FormData): Pro
 }
 
 export async function deleteArticleAction(id: string): Promise<void> {
-  await requireAdmin();
+  await requireAdmin("delete");
   await prisma.islamicArticle.delete({ where: { id } });
   revalidatePath("/islamic-center/articles");
   revalidatePath("/admin/islamic");
 }
 
 export async function toggleArticleStatusAction(id: string, currentStatus: string): Promise<void> {
-  await requireAdmin();
+  await requireAdmin("edit");
   const next = currentStatus === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
   await prisma.islamicArticle.update({ where: { id }, data: { status: next } });
   revalidatePath("/islamic-center/articles");

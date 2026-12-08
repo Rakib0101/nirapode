@@ -1,13 +1,14 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { checkAdminSection } from "@/lib/admin-permissions";
+import { checkAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { revalidatePath } from "next/cache";
 
 type State = { error?: string; success?: boolean } | null;
 
-async function authAdmin() {
-  const session = await checkAdminSection("partners");
+async function authAdmin(action: AdminAction) {
+  const session = await checkAdminPermission("partners", action);
   if (!session) {
     throw new Error("Unauthorized");
   }
@@ -19,7 +20,7 @@ function revalidatePartnerPaths() {
 }
 
 export async function addPartnerCompanyAction(_prev: State, formData: FormData): Promise<State> {
-  try { await authAdmin(); } catch { return { error: "Unauthorized." }; }
+  try { await authAdmin("create"); } catch { return { error: "Unauthorized." }; }
 
   const name = (formData.get("name") as string)?.trim();
   const logoUrl = (formData.get("logoUrl") as string)?.trim();
@@ -38,7 +39,7 @@ export async function addPartnerCompanyAction(_prev: State, formData: FormData):
 }
 
 export async function updatePartnerCompanyAction(_prev: State, formData: FormData): Promise<State> {
-  try { await authAdmin(); } catch { return { error: "Unauthorized." }; }
+  try { await authAdmin("edit"); } catch { return { error: "Unauthorized." }; }
 
   const id = formData.get("id") as string;
   const name = (formData.get("name") as string)?.trim();
@@ -55,7 +56,7 @@ export async function updatePartnerCompanyAction(_prev: State, formData: FormDat
 }
 
 export async function togglePartnerCompanyAction(id: string, isActive: boolean): Promise<void> {
-  const session = await checkAdminSection("partners");
+  const session = await checkAdminPermission("partners", "edit");
   if (!session) return;
 
   await prisma.partnerCompany.update({ where: { id }, data: { isActive } });
@@ -63,7 +64,7 @@ export async function togglePartnerCompanyAction(id: string, isActive: boolean):
 }
 
 export async function deletePartnerCompanyAction(id: string): Promise<void> {
-  const session = await checkAdminSection("partners");
+  const session = await checkAdminPermission("partners", "delete");
   if (!session) return;
 
   await prisma.partnerCompany.delete({ where: { id } });

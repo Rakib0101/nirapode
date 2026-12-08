@@ -1,7 +1,8 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireAdminSection } from "@/lib/admin-permissions";
+import { requireAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -20,7 +21,7 @@ export async function createBlogPostAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAdminSection("blog");
+  const session = await requireAdminPermission("blog", "create");
 
   const parse = postSchema.safeParse({
     title: formData.get("title"),
@@ -58,8 +59,8 @@ export async function createBlogPostAction(
 
 // ── Update blog post ──────────────────────────────────────────────────────────
 
-async function requireBlogAdmin() {
-  const session = await requireAdminSection("blog");
+async function requireBlogAdmin(action: AdminAction) {
+  const session = await requireAdminPermission("blog", "create");
   return session;
 }
 
@@ -67,7 +68,7 @@ export async function updateBlogPostAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  await requireBlogAdmin();
+  await requireBlogAdmin("edit");
 
   const postId = formData.get("postId") as string;
   if (!postId) return { error: "Missing post id." };
@@ -112,7 +113,7 @@ export async function updateBlogPostAction(
 // ── Delete blog post ──────────────────────────────────────────────────────────
 
 export async function deleteBlogPostAction(id: string): Promise<void> {
-  await requireBlogAdmin();
+  await requireBlogAdmin("delete");
   await prisma.blog.delete({ where: { id } });
   revalidatePath("/admin/blog");
   revalidatePath("/blog");

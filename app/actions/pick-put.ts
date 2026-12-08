@@ -2,7 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { hasAdminSection, requireAdminSection } from "@/lib/admin-permissions";
+import { hasAdminSection, requireAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -23,8 +24,8 @@ async function requireUser() {
   return session;
 }
 
-async function requireAdmin() {
-  const session = await requireAdminSection("pickPut");
+async function requireAdmin(action: AdminAction) {
+  const session = await requireAdminPermission("pickPut", action);
   return session;
 }
 
@@ -345,7 +346,7 @@ export async function rejectBookingAction(bookingId: string, note?: string): Pro
 // ── Admin: trips, delivery payout, rates ────────────────────────────────────
 
 export async function approveTripAction(tripId: string, ratePerKg: number, note?: string): Promise<Result> {
-  await requireAdmin();
+  await requireAdmin("approve");
   if (!(ratePerKg > 0)) return { error: "Set a per-kg rate greater than 0." };
 
   return run(async () => {
@@ -374,7 +375,7 @@ export async function approveTripAction(tripId: string, ratePerKg: number, note?
 }
 
 export async function rejectTripAction(tripId: string, note?: string): Promise<Result> {
-  await requireAdmin();
+  await requireAdmin("approve");
   return run(async () => {
     const trip = await prisma.pickPutTrip.update({
       where: { id: tripId, status: "PENDING" },
@@ -402,7 +403,7 @@ export async function rejectTripAction(tripId: string, note?: string): Promise<R
 
 // Releases the held payment to the traveler once the items are delivered.
 export async function markDeliveredAction(bookingId: string): Promise<Result> {
-  await requireAdmin();
+  await requireAdmin("approve");
   return run(() =>
     prisma.$transaction(async (tx) => {
       const { count } = await tx.pickPutBooking.updateMany({
@@ -472,7 +473,7 @@ const rateSchema = z
   .refine((d) => d.endDate >= d.startDate, { message: "End date must be on or after the start date" });
 
 export async function createRateAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireAdmin();
+  await requireAdmin("create");
   const parse = rateSchema.safeParse({
     direction: formData.get("direction"),
     startDate: formData.get("startDate"),
@@ -498,7 +499,7 @@ export async function createRateAction(_prev: ActionState, formData: FormData): 
 }
 
 export async function deleteRateAction(rateId: string): Promise<Result> {
-  await requireAdmin();
+  await requireAdmin("delete");
   return run(async () => {
     await prisma.pickPutRate.delete({ where: { id: rateId } });
   });

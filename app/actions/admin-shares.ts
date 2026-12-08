@@ -1,7 +1,8 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireAdminSection } from "@/lib/admin-permissions";
+import { requireAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { creditCommission } from "@/lib/commission";
@@ -23,8 +24,8 @@ function averagePurchasePrice(
   return qty > 0 ? Math.round(((prevTotal + addedTotal) / qty) * 100) / 100 : 0;
 }
 
-async function requireAdmin() {
-  const session = await requireAdminSection("shares");
+async function requireAdmin(action: AdminAction) {
+  const session = await requireAdminPermission("shares", action);
   return session;
 }
 
@@ -34,7 +35,7 @@ export async function processPurchaseAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAdmin();
+  const session = await requireAdmin("approve");
 
   const requestId = formData.get("requestId") as string;
   const decision = formData.get("decision") as "APPROVED" | "REJECTED";
@@ -216,7 +217,7 @@ export async function createProjectAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAdmin();
+  const session = await requireAdmin("create");
 
   const parse = projectSchema.safeParse({
     name: formData.get("name"),
@@ -285,7 +286,7 @@ export async function updateProjectAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAdmin();
+  await requireAdmin("edit");
 
   const parse = editProjectSchema.safeParse({
     projectId: formData.get("projectId"),
@@ -338,7 +339,7 @@ export async function updateProjectAction(
 // ── Delete project (only when it has zero real activity) ─────────────────────
 
 export async function deleteProjectAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireAdmin();
+  await requireAdmin("delete");
 
   const projectId = formData.get("projectId") as string;
 
@@ -394,7 +395,7 @@ export async function processResellAction({
   ticketFileUrl?: string;
   adminNote?: string;
 }) {
-  const session = await requireAdmin();
+  const session = await requireAdmin("approve");
 
   if (type === "buyRequest" && buyRequestId) {
     const existingReq = await prisma.shareBuyRequest.findUnique({
@@ -813,7 +814,7 @@ export async function processResellAction({
 }
 
 export async function resetDemoSharesAction(): Promise<{ error?: string; success?: boolean; message?: string }> {
-  await requireAdmin();
+  await requireAdmin("delete");
   try {
     await prisma.$transaction([
       prisma.shareTrade.deleteMany({}),
@@ -851,7 +852,7 @@ export async function deleteShareRecordAction(
   kind: DeletableShareRecord,
   id: string
 ): Promise<{ error?: string; success?: boolean }> {
-  await requireAdmin();
+  await requireAdmin("delete");
 
   try {
     // A switch rather than a lookup table: Prisma's per-model delete signatures

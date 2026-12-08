@@ -1,14 +1,15 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireAdminSection } from "@/lib/admin-permissions";
+import { requireAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
 import { notifyUser } from "@/lib/notifications";
 import { revalidatePath } from "next/cache";
 
 type ActionState = { error?: string; success?: boolean } | null;
 
-async function requireAdmin() {
-  const session = await requireAdminSection("withdrawals");
+async function requireAdmin(action: AdminAction) {
+  const session = await requireAdminPermission("withdrawals", action);
   return session;
 }
 
@@ -16,7 +17,7 @@ export async function processWithdrawalAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAdmin();
+  const session = await requireAdmin("approve");
 
   const requestId = formData.get("requestId") as string;
   const decision = formData.get("decision") as "APPROVED" | "REJECTED";

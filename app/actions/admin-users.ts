@@ -1,8 +1,9 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireAdminSection } from "@/lib/admin-permissions";
-import { isAdminSection } from "@/lib/admin-sections";
+import { requireAdminPermission } from "@/lib/admin-permissions";
+import type { AdminAction } from "@/lib/admin-sections";
+import { normalisePermissions } from "@/lib/admin-sections";
 import { revalidatePath } from "next/cache";
 import { Role } from "../../generated/prisma/enums";
 import { Prisma } from "../../generated/prisma/client";
@@ -20,8 +21,8 @@ const ROLE_RANK: Record<string, number> = {
   SUPER_ADMIN: 3,
 };
 
-async function requireAdminSession() {
-  const session = await requireAdminSection("users");
+async function requireAdminSession(action: AdminAction) {
+  const session = await requireAdminPermission("users", action);
   return session;
 }
 
@@ -44,7 +45,7 @@ export async function createUserAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAdminSession();
+  const session = await requireAdminSession("create");
 
   const parse = createUserSchema.safeParse({
     fullName: formData.get("fullName"),
@@ -112,7 +113,7 @@ export async function updateUserAction(
   formData: FormData
 ): Promise<ActionState> {
   try {
-    const session = await requireAdminSession();
+    const session = await requireAdminSession("edit");
     const userId = formData.get("userId") as string;
 
     const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
@@ -149,7 +150,7 @@ export async function deleteUserAction(
   formData: FormData
 ): Promise<ActionState> {
   try {
-    const session = await requireAdminSession();
+    const session = await requireAdminSession("delete");
     const userId = formData.get("userId") as string;
 
     if (!userId) return { error: "User ID is required." };
@@ -269,7 +270,7 @@ export async function toggleUserActiveAction(
   formData: FormData
 ): Promise<ActionState> {
   try {
-    const session = await requireAdminSession();
+    const session = await requireAdminSession("edit");
     const userId = formData.get("userId") as string;
     const currentlyActive = formData.get("isActive") === "true";
 
@@ -301,7 +302,7 @@ export async function verifyUserAction(
   formData: FormData
 ): Promise<ActionState> {
   try {
-    const session = await requireAdminSession();
+    const session = await requireAdminSession("edit");
     const userId = formData.get("userId") as string;
 
     const target = await prisma.user.findUnique({
@@ -329,7 +330,7 @@ export async function changeUserRoleAction(
   formData: FormData
 ): Promise<ActionState> {
   try {
-    const session = await requireAdminSession();
+    const session = await requireAdminSession("edit");
 
     if (session.role !== "SUPER_ADMIN")
       return { error: "Only Super Admins can change roles." };
@@ -368,24 +369,32 @@ export async function setAdminPermissionsAction(
   formData: FormData
 ): Promise<ActionState> {
   try {
-    const session = await requireAdminSession();
+    const session = await requireAdminSession("edit");
     if (session.role !== "SUPER_ADMIN")
       return { error: "Only Super Admins can change admin access." };
 
     const userId = formData.get("userId") as string;
-    const sections = [...new Set(formData.getAll("sections").map(String))].filter(isAdminSection);
+    // "permissions" is the section:action form. "sections" is still accepted
+    // so an older cached copy of the dialog keeps working — a bare section key
+    // means everything in that section, which is what it meant before.
+    const submitted = [
+      ...formData.getAll("permissions").map(String),
+      ...formData.getAll("sections").map(String),
+    ];
+    const permissions = [...new Set(normalisePermissions(submitted))];
 
     const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
     if (!target) return { error: "User not found." };
     if (target.role !== "ADMIN" && target.role !== "MODERATOR")
       return { error: "Admin access can only be set for Admins and Moderators." };
 
-    await prisma.user.update({ where: { id: userId }, data: { adminPermissions: sections } });
+    await prisma.user.update({ where: { id: userId }, data: { adminPermissions: permissions } });
     revalidatePath("/admin", "layout");
+    const sectionCount = new Set(permissions.map((p) => p.split(":")[0])).size;
     return {
-      success: sections.length
-        ? `Access saved: ${sections.length} section${sections.length === 1 ? "" : "s"}.`
-        : "Access saved: no sections (dashboard only).",
+      success: permissions.length
+        ? `Access saved: ${permissions.length} permission${permissions.length === 1 ? "" : "s"} across ${sectionCount} section${sectionCount === 1 ? "" : "s"}.`
+        : "Access saved: nothing granted (dashboard only).",
     };
   } catch (err: unknown) {
     console.error("Set admin permissions error:", err);
@@ -400,7 +409,7 @@ export async function toggleAgentAction(
   formData: FormData
 ): Promise<ActionState> {
   try {
-    const session = await requireAdminSession();
+    const session = await requireAdminSession("edit");
     const userId = formData.get("userId") as string;
     const currentlyAgent = formData.get("isAgent") === "true";
 
@@ -441,7 +450,7 @@ export async function adjustWalletAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAdminSession();
+  const session = await requireAdminSession("edit");
 
   const parse = adjustWalletSchema.safeParse({
     userId: formData.get("userId"),
